@@ -238,7 +238,7 @@ profile 覆蓋範例（`~/.dsh/profiles/<profile>/cordis.patch.yml`）。**`conf
 ```yaml
 - id: notify-me
   config:
-    allowedOrigins: []            # 頂層：頁面入口白名單，留空 = 只接受迴環 / 繫結位址（三條宿主入口共用）
+    allowedOrigins: []            # 頂層：頁面入口白名單，留空 = 只接受迴環 / 繫結位址（除抬窗外各宿主入口共用）
     gateway:
       target: ''                  # 例：https://cue.example/notify/<key>
       credentialsFile: ''         # 0600 JSON，見下
@@ -414,7 +414,7 @@ Windows 的啟用順序是實的：已經在前台就什麼都不做（最常見
 
 那個頭只是「這是頁面發來的」標記，不是防線——DNS rebinding 的惡意頁對目標位址而言是同源的，能帶任意自定義頭、也不觸發預檢。真正的閘門是三層：對端位址必須是 loopback，或恰好是監聽器自己繫結的那個 IP；`Host` 必須是 loopback 名（`127.0.0.1` / `localhost` / `[::1]`，可帶埠）或同一個繫結位址，因為殼轉發時 `host` 已被刪掉、由 fetch 按它撥號的 URL 重填，而 rebinding 的頁面 Host 仍是攻擊者域名；帶了 `Origin` 就必須和 `Host` 同源。任一條不符回 `403`，`reason` 分別是 `bad-remote` / `bad-host` / `cross-origin`。`GET` 只回 `{ok, route, enabled, desktop, platform}`，裝完可以先用瀏覽器開啟確認路由在不在。400 毫秒內的重複呼叫合併成一次，指令碼超過 8 秒沒回話就 kill 掉按失敗處理。
 
-這七條宿主路由（focus、macOS 通知、Windows Toast、頁面橋接、host-fallback 健康探針、同源中繼、通知圖示）現在還共用一層 DSH 准入：宿主若提供 `connection` 服務，handler 會先調 `connection.requestRejection(req)`——DSH 自己的路由也走這裡，包含 Host / Origin 圍欄和瀏覽器登入態校驗；它返回 401 / 403 就原樣轉發（`reason` 為 `unauthenticated` / `untrusted`），通過後才輪到上面這套插件自己的閘門。宿主沒有這個服務（舊版 DSH、純 Node、離線測試）時跳過前者、退回插件閘門，行為與之前相同。這一層收在 `lib/page-bridge.js` 的 `guardRequest()` 裡。
+這七條宿主路由（focus、macOS 通知、Windows Toast、頁面橋接、host-fallback 健康探針、同源中繼、通知圖示）現在還共用一層 DSH 准入：宿主若提供 `connection` 服務，handler 會先調 `connection.requestRejection(req)`——DSH 自己的路由也走這裡，包含 Host / Origin 圍欄和瀏覽器登入態校驗；它返回 401 / 403 就原樣轉發（`reason` 為 `unauthenticated` / `untrusted`），通過後才輪到上面這套插件自己的閘門。唯一的例外是頁面橋接關閉時的那條狀態探測：沒有狀態體可保護，`GET` / `HEAD` 的 `204`（以及 `POST` 的 `404`）在准入與插件閘門之前就答完。宿主沒有這個服務（舊版 DSH、純 Node、離線測試）時跳過前者、退回插件閘門，行為與之前相同。這一層收在 `lib/page-bridge.js` 的 `guardRequest()` 裡。
 
 抬不起來的幾種場合與[已知限制](#已知限制)裡列的一致（提權視窗、另一虛擬桌面、前台被反覆搶走），一律如實回 `202`、對話照常切。`SW_HIDE` 到系統匣的隱藏主窗原來直接回 `202`，1.21.0 起先 `SW_SHOW` 再走同一套啟用步驟（[#40](https://github.com/chromoany/dsh-notify-me/issues/40)）。
 
