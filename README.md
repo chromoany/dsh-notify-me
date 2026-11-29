@@ -226,7 +226,7 @@ dsh-notify-me 把「监督」和「守在屏幕前」解耦：只在真的出现
 
 ## 页面关闭后：宿主侧兜底与同源中继
 
-这两块能力住在宿主进程里（`lib/host-fallback.js`、`lib/relay.js`，都是包内的可选模块），默认关：没有配置时宿主只注册抬窗那一条路由，升级前后行为一致。它们的配置写在 profile 的 patch 层，不在设置页里——它们让宿主替页面干活，不是浏览器偏好；设置页只如实显示探测到的状态。
+这两块能力住在宿主进程里（`lib/host-fallback.js`、`lib/relay.js`，都是包内的可选模块），默认关：没有配置时宿主不订阅任何会话事件，也不挂这两个模块的路由，只留抬窗、通知图标与页面桥三条固定路由（桥关闭时只回无正文的 204），提醒与去重行为不变。它们的配置写在 profile 的 patch 层，不在设置页里——它们让宿主替页面干活，不是浏览器偏好；设置页只如实显示探测到的状态。
 
 <details>
 <summary>宿主侧兜底：页面关闭后由宿主接着推</summary>
@@ -280,7 +280,7 @@ profile 覆盖示例（`~/.dsh/profiles/<profile>/cordis.patch.yml`）。**`conf
 
 **去重靠一条页面在线租约**：页面加载后 `GET /__dsh-notify-me/host-bridge` 探测一次（之后每 60 秒复探，页面隐藏时不探、回到可见补探一次），只有回包 `hostFallback.enabled === true` 才开始心跳——body 是 `{alive, language, muted, external}`（`muted` 是被静音会话的 id 列表，`external` 是 `{enabled, attention, done}` 三个转发开关），间隔取 `leaseMs/3`、夹在 5–20 秒；改静音列表或任一转发开关时不等间隔，立刻补一次心跳；`pagehide` 时发一条 `{alive:false, language, external}`（带 `keepalive`）立刻释放。宿主侧租约新鲜就不补推（页面自己在推），租约过期或收到 `alive:false` 才接手，最多等 `pageLeaseMs` 这么久。心跳带语言、静音列表与转发开关：前三样都是用户亲手写进配置的确定状态，宿主照它们执行就是页面自己的意思——静音列表决定哪些会话闭嘴，`external.enabled: false`（设置页「转发外部通知」关掉）则连宿主兜底一起停，否则关掉总开关、再关掉标签页，宿主照样把刚被关掉的那条外部通知推出去；`attention` / `done` 分别管「需要你」「回复完成」两类。仍然不带的是页面的可见性与闲置判定：那是宿主看不见的启发式，只照做一半会得到谁也算不清的规则。语言带过来是为了英文页面不收中文宿主提醒，`language: 'auto'` 时生效。`external` 只有三个字段全是布尔才被采纳，缺字段或类型不对保留上一次答案；页面从没报过（宿主刚起、页面还没开）时兜底照旧按 `hostFallback.enabled` 推。列表在心跳里按字节截断（预算 8 KiB、最多 200 条）：被截掉的会话仍在本页静音，只是不由兜底接管。`pageLeaseMs: 0` 关掉协调，宿主永远推——页面开着时会收到两份，只在调试时用。
 
-**两个路由的契约**：页面探测的那条 `GET /__dsh-notify-me/host-bridge` 回 `{ok, version, features, hostFallback:{enabled, leaseMs}, relay:{enabled, path, upstreamHost, upstreamPath}, language, page:{alive, ageMs}}`（`upstreamHost` / `upstreamPath` 是宿主替你转发时的网关主机名与路径，只在中继启用时给出，凭据永不下发）；它只在 `hostFallback.enabled` 或 `relay.enabled` 为真时注册，默认安装下是 404，页面按「未启用」处理而不是当故障。心跳 `POST` 要求意图头 `x-dsh-notify-me-page: bridge`（缺了回 `403`），坏 JSON 回 `400`，body 超 16 KiB 回 `413`，成功回 `200 {ok, leaseUntil}`。
+**两个路由的契约**：页面探测的那条 `GET /__dsh-notify-me/host-bridge` 回 `{ok, version, features, hostFallback:{enabled, leaseMs}, relay:{enabled, path, upstreamHost, upstreamPath}, language, page:{alive, ageMs}}`（`upstreamHost` / `upstreamPath` 是宿主替你转发时的网关主机名与路径，只在中继启用时给出，凭据永不下发）；它始终注册：`hostFallback.enabled` 与 `relay.enabled` 都为假时，`GET` / `HEAD` 只回无正文的 `204`（`POST` 回 `404`——没有租约可续），页面按「未启用」处理而不是当故障；任一为真时才回上面的状态体。无桥探测不过闸门：它没有状态、版本或中继路径可保护，而隧道/反代下的默认安装若被闸门判 `403`，页面会把它当成需要运维去修的故障。心跳 `POST` 要求意图头 `x-dsh-notify-me-page: bridge`（缺了回 `403`），坏 JSON 回 `400`，body 超 16 KiB 回 `413`，成功回 `200 {ok, leaseUntil}`。
 
 **健康探针**：`GET <healthPath>` 回 `{ok, version, enabled, events, includeSubagents, pageAlive, lastDelivery: {at, ok, status} | null}`，非 GET / HEAD 回 `405`。它和其它宿主入口共用同一道闸门：对端必须是本机（回环或监听器自己绑定的那个地址），`Host` 必须是回环名 / 绑定地址 / `allowedOrigins` 派生的公网域名，不符回 `403` 并带 `reason`（`bad-remote` / `bad-host` / `cross-origin`）。探针不收凭据、不转发，用它在终端确认「这个宿主进程到底有没有在推、上一次投递是什么结果」。
 

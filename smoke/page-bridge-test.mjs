@@ -1,5 +1,5 @@
-// Page-bridge route test: the one new route that exists whenever either patch
-// module is enabled, and the pivot the page/host dedupe hangs on.
+// Page-bridge route test: the route the page probes on every load and every
+// minute, and the pivot the page/host dedupe hangs on.
 //
 // Why its own file: this route decides whether the page heartbeats at all (it
 // only does when `hostFallback.enabled` is true) and its lease is what keeps
@@ -7,12 +7,12 @@
 // so a wrong shape here is a silent duplicate-notification bug rather than a
 // visible failure — the kind of thing only a test can pin.
 //
-// What is pinned here: the default composition adds no route (a bare install
-// must behave exactly as it did before these modules existed), the GET status
-// shape, the heartbeat POST and its lease, `alive:false`, the intent-header
-// refusal, the shared gate including the `allowedOrigins`-derived `Host` a
-// tunnel needs, the body limits, and that the reported language follows the
-// heartbeat.
+// What is pinned here: the default composition answers the probe with a
+// bodyless 204 (and a POST with 404) without registering anything else or
+// subscribing to the session feed, the GET status shape once a module is on,
+// the heartbeat POST and its lease, `alive:false`, the intent-header refusal,
+// the shared gate including the `allowedOrigins`-derived `Host` a tunnel needs,
+// the body limits, and that the reported language follows the heartbeat.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -110,14 +110,39 @@ const credFile = path.join(tempDir, 'gateway.json');
 fs.writeFileSync(credFile, JSON.stringify({ user: 'u', password: 'p' }), { mode: 0o600 });
 
 try {
-  // 1) The promise the whole merge makes: nothing changes for a bare install.
+  // 1) A bare install gains exactly one thing: the probe route answers. The page
+  //    polls this path regardless, so a 204 keeps each poll out of DevTools'
+  //    failed-request list while telling the page what the missing route did.
+  //    204 has no body, no lease and no relay path; the POST has no lease to
+  //    renew and stays a 404.
   for (const config of [undefined, {}, { gateway: { target: 'https://gw.example/hook' } }, { hostFallback: { enabled: false } }]) {
     const dflt = boot(config);
-    assert(dflt.routes.length === 2, 'a disabled composition registers only the focus and icon routes (got ' + dflt.routes.length + ' for ' + JSON.stringify(config) + ')');
+    const label = JSON.stringify(config);
+    assert(dflt.routes.length === 3, 'a disabled composition registers the focus, icon and bridge routes (got ' + dflt.routes.length + ' for ' + label + ')');
     assert(dflt.routes[0].path === host.FOCUS_ROUTE, 'that first route is the focus route');
     assert(dflt.routes[1].path === host.ICON_ROUTE, 'the second is the notification icon, which needs no gateway');
+    assert(dflt.routes[2].path === BRIDGE, 'the third is the always-answered page bridge');
     assert(dflt.subscriptions.length === 0, 'a disabled composition subscribes to no session events');
     assert(dflt.warnings.length === 0, 'a disabled composition warns about nothing (got ' + JSON.stringify(dflt.warnings) + ')');
+
+    const bridge = routeAt(dflt.routes, BRIDGE);
+    const probe = await call(bridge, { method: 'GET' });
+    assert(probe.status === 204, 'a disabled bridge answers the GET probe with 204 for ' + label + ' (got ' + probe.status + ')');
+    assert(probe.body === null, 'the 204 carries no body for ' + label + ' (got ' + JSON.stringify(probe.body) + ')');
+    assert(probe.headers['cache-control'] === 'no-store', 'the 204 is not cached for ' + label);
+    const head = await call(bridge, { method: 'HEAD' });
+    assert(head.status === 204, 'the HEAD probe is answered the same way for ' + label + ' (got ' + head.status + ')');
+    const beat = await call(bridge, { method: 'POST', headers: { 'x-dsh-notify-me-page': 'bridge' }, body: '{"alive":true}' });
+    assert(beat.status === 404 && beat.body && beat.body.reason === 'bridge-disabled',
+      'a POST to a disabled bridge is 404 bridge-disabled for ' + label + ' (got ' + beat.status + ' ' + JSON.stringify(beat.body) + ')');
+    const put = await call(bridge, { method: 'PUT' });
+    assert(put.status === 405, 'another method is still 405 for ' + label + ' (got ' + put.status + ')');
+
+    // The no-bridge verdict is served before the gate on purpose: a
+    // tunnel-fronted default install has a public Host and no allowedOrigins
+    // entry, and the page reads a gate refusal as a fault it cannot fix.
+    const tunnel = await call(bridge, { method: 'GET', headers: { host: 'notify.example.com' } });
+    assert(tunnel.status === 204, 'a foreign Host still gets the quiet 204 for ' + label + ' (got ' + tunnel.status + ')');
   }
 
   // 2) The status GET the page reads to decide whether to heartbeat.

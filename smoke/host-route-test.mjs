@@ -46,15 +46,17 @@ const ctx = {
   },
 };
 host.apply(ctx);
-assert(routes.length === 2, 'the host half registers the focus and icon routes (got ' + routes.length + ')');
+assert(routes.length === 3, 'the host half registers the focus, icon and page-bridge routes (got ' + routes.length + ')');
 const focusRoute = routes.filter((r) => r.path === host.FOCUS_ROUTE)[0];
 const iconRoute = routes.filter((r) => r.path === host.ICON_ROUTE)[0];
-assert(focusRoute && iconRoute, 'both routes are registered under their exported paths');
+const bridgeRoute = routes.filter((r) => r.path === '/__dsh-notify-me/host-bridge')[0];
+assert(focusRoute && iconRoute && bridgeRoute, 'all three routes are registered under their paths');
 assert(focusRoute.kind === 'exact', 'the focus route is exact, got ' + focusRoute.kind);
 assert(iconRoute.kind === 'exact', 'the icon route is exact, got ' + iconRoute.kind);
+assert(bridgeRoute.kind === 'exact', 'the bridge route is exact, got ' + bridgeRoute.kind);
 
 // Drive the handler with the two globals it touches: method and headers.
-function callRoute(spec) {
+function callRoute(spec, route = focusRoute) {
   return new Promise((resolve) => {
     let settled = false;
     const done = (value) => { if (!settled) { settled = true; resolve(value); } };
@@ -74,7 +76,7 @@ function callRoute(spec) {
       resume() {},
     };
     try {
-      const out = focusRoute.handler(req, res);
+      const out = route.handler(req, res);
       if (out && typeof out.catch === 'function') out.catch((e) => done({ error: String(e) }));
     } catch (e) { done({ error: String(e) }); }
   });
@@ -93,6 +95,16 @@ assert(bare.status === 501, 'a POST on a non-desktop host is refused with 501 (g
 
 const wrongMethod = await callRoute({ method: 'DELETE' });
 assert(wrongMethod.status === 405, 'a non-POST/GET verb answers 405 (got ' + wrongMethod.status + ')');
+
+// The page-bridge route exists in every install now. With both optional modules
+// off it answers the page's probe with a bodyless 204 — the same verdict the
+// page used to draw from the route being absent — and keeps the POST a 404
+// because there is no lease to renew.
+const bridgeProbe = await callRoute({ method: 'GET' }, bridgeRoute);
+assert(bridgeProbe.status === 204, 'the disabled page bridge answers GET with 204 (got ' + bridgeProbe.status + ')');
+assert(bridgeProbe.body === null, 'the 204 carries no body (got ' + JSON.stringify(bridgeProbe.body) + ')');
+const bridgeBeat = await callRoute({ method: 'POST', headers: { 'x-dsh-notify-me-page': 'bridge' } }, bridgeRoute);
+assert(bridgeBeat.status === 404, 'a POST to the disabled page bridge is 404 (got ' + bridgeBeat.status + ')');
 
 // The gate: the route answers plain HTTP on the host port, and a DNS-rebinding
 // page reaches that port while looking same-origin to the browser, so it can
