@@ -2,6 +2,25 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.4] — 2026-11-30
+
+Windows 原生通道两处收口：Windows 10 的 COM 激活器到点后真的退出（[#71](https://github.com/chromoany/dsh-notify-me/issues/71)，报告 [fgql](https://github.com/fgql)）；同一审批在手机端被裁决后，电脑端的原生 Toast 立即收起（[#72](https://github.com/chromoany/dsh-notify-me/issues/72)，报告 [No0-machine](https://github.com/No0-machine)）。
+
+### 修复
+
+- **Windows 10 的激活器到点不退出**（[#71](https://github.com/chromoany/dsh-notify-me/issues/71)）：`Quit` 由 `System.Threading.Timer` 在线程池线程上调用，`PostQuitMessage` 只把 `WM_QUIT` 投给调用它的那个线程，主线程的 `GetMessage` 因此永远等不到，`Idle.Dispose()`、`CoRevokeClassObject()` 与 `exit 0` 全成了死代码——托盘退出后留下一个隐藏的 `powershell.exe`，整个会话都在。现在启动时用 `GetCurrentThreadId()` 记下消息循环线程、先用 `PeekMessage(..., PM_NOREMOVE)` 把它的队列建出来，计时器回调改成 `PostThreadMessage(MainThreadId, WM_QUIT, ...)`，投递失败则 `Environment.Exit(0)`；`Touch()` 与收尾共用一把锁加 `Stopping` 标志，点击撞上正在释放的计时器不会出错。
+- **手机端裁决审批后，电脑端的原生审批 Toast 不收起**（[#72](https://github.com/chromoany/dsh-notify-me/issues/72)）：带按钮的原生 Toast 用 `scenario="reminder"` 发出去，Windows 不会自己折叠，原本只有 `decidePending()`（页面或通知按钮上的点击）与回到页面时的 `withdrawToasts()` 会撤回它。同一个审批在手机上（DSH Go 走 Remote / Relay）被答掉时这两条都不跑，页面上只剩 `unmarkAttention()` 的 teardown，而它只关 Service Worker 的 Web Notification，原生 Toast 就停在屏幕上直到别的东西把它关掉。现在 `unmarkAttention()` 同时关闭 `trackToast()` 登记过的句柄（新增 `closeTrackedToast()`），Windows 原生 Toast、macOS 助手通知与页面通知三种通道都随等待一起收回，重复快照不会重复撤回。
+
+### 测试
+
+- `smoke/win-toast-test.mjs` 钉住激活器不再声明 `PostQuitMessage`、`GetCurrentThreadId()` 与 `PostThreadMessage(MainThreadId, WM_QUIT` 成对出现、`PeekMessage(out warmup` 在 `new Timer(` 之前、`Environment.Exit(0)` 兜底、尾部按毫秒传 `$ACTIVE_MINUTES`。
+- `smoke/smoke-test.cjs` 新增 `winNativeSettledElsewhere()`：stub 顶掉 `/__dsh-notify-me/win-toast`，先让一条审批发出原生 Toast，等它的 POST 链落定后把这条等待标成已结束，断言收到一条带该 tag 的 `remove`，再推一次快照断言不重复撤回；把 `closeTrackedToast()` 那行注释掉，这条用例会以「只有发 Toast 的记录、没有 remove」失败。
+
+### 文档
+
+- 四份 README 的「自动消失与收起」「离开时保留」两处补上「同一审批在手机端被裁决时随等待一起收回」。
+- 致谢表把 #71 记到 [fgql](https://github.com/fgql) 行，新增 [No0-machine](https://github.com/No0-machine) 的 #72 报障记录与 `docs/contributors/No0-machine.png`。
+
 ## [1.28.3] — 2026-11-28
 
 Windows 原生审批 Toast 的按钮顺序与 dsh 页内审批卡对齐，并给两个按钮上色（[#70](https://github.com/chromoany/dsh-notify-me/issues/70)）；俄语文档跟进 1.28.x 的 relay 措辞（[#69](https://github.com/chromoany/dsh-notify-me/pull/69)，作者 aleXela17）。
