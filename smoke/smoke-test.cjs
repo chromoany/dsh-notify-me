@@ -2338,6 +2338,86 @@ async function winNativeButtonless() {
   console.log('button-less native toast OK: the click comes back, the poll stops, a refused post falls back');
 }
 
+// ── #72: a wait answered somewhere else (DSH Go over Remote/Relay) has to take
+// the native toast with it. The phone's decision reaches this page only as the
+// pending interaction leaving the uiSession snapshot, so no button here ever ran
+// decidePending(). The teardown pass used to close service-worker notifications
+// only; the WinRT toast was posted with scenario="reminder", which Windows never
+// folds away on its own, so it sat there until something else removed it.
+async function winNativeSettledElsewhere() {
+  console.log('\n— #72: a wait settled on another client withdraws its native toast —');
+  const WIN_ROUTE = '/__dsh-notify-me/win-toast';
+  const state = { gets: 0, posts: [] };
+  const reply = (status, body) => Promise.resolve({
+    ok: status >= 200 && status < 300,
+    status,
+    json: () => Promise.resolve(body),
+  });
+  const stub = (url, opts) => {
+    const u = String(url);
+    const method = (opts && opts.method) || 'GET';
+    if (u.indexOf(WIN_ROUTE) !== -1) {
+      if (method === 'GET') {
+        state.gets += 1;
+        return reply(200, { ok: true, enabled: true, actions: [] });
+      }
+      const sent = JSON.parse(opts.body);
+      state.posts.push(sent);
+      return reply(200, { ok: true, enabled: true, id: 'h' + state.posts.length, token: sent.approvalKey ? 'tok' : '' });
+    }
+    return reply(404, { ok: false });
+  };
+  const b = bootBundle({
+    withNotification: true,
+    extend(sandbox) {
+      sandbox.location = { origin: 'dsh-app://app', protocol: 'dsh-app:' };
+      sandbox.navigator = { ...(sandbox.navigator || {}), userAgent: WINDOWS_UA };
+      sandbox.fetch = stub;
+    },
+  });
+  const host = buildHost({ withSessionStatus: true, withWorkspace: true });
+  b.mod.apply(host.ctx);
+  await sleep(40);
+  b.doc.hidden = true;
+  b.doc.visibilityState = 'hidden';
+  host.setList({
+    ids: ['s1', 's2'],
+    byId: { s1: { displayTitle: '当前会话', retainedBy: { mainView: 1 } }, s2: { displayTitle: '后台任务', retainedBy: {} } },
+    phase: 'ready',
+  });
+  host.notifyList();
+  host.setStatus(new Map([['s2', statusRow(approval('approval:remote:1', {
+    sessionId: 's2',
+    answer: () => Promise.resolve({ decision: 'allowed-once' }),
+  }))]]));
+  host.notifyStatus();
+  assert(state.posts.length === 1, 'the approval went out as one native toast, got ' + state.posts.length);
+  await sleep(40); // the post's own chat settles: the toast is on screen from here on
+  const tag = state.posts[0].tag;
+  assert(tag, 'the native toast carries its page tag, got ' + JSON.stringify(state.posts[0]));
+
+  // Answered on the phone: the host drops the pending interaction, the row
+  // itself stays (the turn goes on). Nothing on this page clicked a button, so
+  // decidePending() never ran and only the teardown pass can clean up.
+  host.setStatus(new Map([['s2', statusRow(null, { running: true })]]));
+  host.notifyStatus();
+  await sleep(60);
+
+  const removes = state.posts.filter((p) => p.remove === tag);
+  assert(removes.length === 1,
+    'the settled wait withdraws its native toast, posts=' + JSON.stringify(state.posts));
+
+  // The teardown pass runs on every snapshot; a settled wait must not keep
+  // re-posting its withdrawal.
+  host.notifyStatus();
+  await sleep(40);
+  assert(state.posts.filter((p) => p.remove === tag).length === 1,
+    'the withdrawal is posted once, posts=' + JSON.stringify(state.posts));
+
+  for (const c of [...host.cleanups]) c();
+  console.log('native toast settled elsewhere OK: the withdrawal follows the wait');
+}
+
 // ── #66: the toast icon used to be the DSH page favicon, a black whale that
 // disappears on a dark notification. The plugin bell is served by the host now.
 function notifyIcon() {
@@ -5461,6 +5541,7 @@ function languageModes() {
   await macNativeClickPoll();
   await winNativeToastClick();
   await winNativeButtonless();
+  await winNativeSettledElsewhere();
   notifyIcon();
   await soundSources();
   await audioSleepWake();
