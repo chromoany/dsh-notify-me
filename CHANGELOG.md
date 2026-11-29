@@ -2,6 +2,25 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.5] — 2026-11-30
+
+页面桥接路由改为始终注册：`hostFallback` 与 `relay` 都关闭时，`GET` / `HEAD` 回无正文的 `204`，`POST` 回 `404`，默认安装里每 60 秒一次的探测不再往 DevTools 里刷一条失败的 404（[#73](https://github.com/chromoany/dsh-notify-me/issues/73)，报告 [abworks-dev](https://github.com/abworks-dev)）。客户端早已把 204 归入 `unavailable`，页面侧无需改动。
+
+### 变更
+
+- **页面桥接路由改为常驻**：此前 `BRIDGE_ROUTE` 只在 `hostFallback.enabled` 或 `relay.enabled` 为真时注册，默认安装下页面的 60 秒探测每次都拿 404——客户端把它当「宿主没有兜底」正确处理，但 DevTools 里堆积的失败请求会盖住真正的网络错误。现在 `createBridgeHandler` 先看两个模块是否启用：都关时 `GET` / `HEAD` 回无正文的 `204`（新增 `respondEmpty()`，`respond()` 总会写 JSON 体），`POST` 回 `404 {reason:'bridge-disabled'}`（没有租约可续），其它方法仍回 `405`；任一启用时行为与之前完全一致（照过闸门、照回状态体与租约）。
+- **无桥的 204 不过闸门**：它不含状态、版本、`relay.path` 与任何租约，没有可保护的内容；若照走 `guardRequest`，隧道/反代下未配 `allowedOrigins` 的默认安装会从安静的 204 变成 `403 bad-host`，而页面把闸门拒绝读成需要运维处理的故障——可这条路用户根本没有可修的配置。启用状态的闸门不变。
+
+### 测试
+
+- `smoke/host-route-test.mjs`：默认组合的路由数 2 → 3，新增关闭状态下 `GET` → `204` 无正文、`POST` → `404` 的断言。
+- `smoke/page-bridge-test.mjs`：默认组合的期待从「只注册 focus / icon」改为「多一条 bridge 探测」，并逐项钉住 204 无正文与 `cache-control: no-store`、HEAD 同样 204、POST 404 `bridge-disabled`、PUT 405，以及外来 `Host` 仍拿到 204（关闭分支不过闸门的证据）。
+
+### 文档
+
+- 四份 README 的「两个路由的契约」改为「始终注册；关闭时 GET/HEAD 204、POST 404；无桥探测不过闸门」。
+- `docs/console-config.md` 与 `docs/console-config.en.md` 的 `hostBridge.state` 说明补上「新版回 204、老宿主是未注册的 404，都算 `unavailable`」。
+
 ## [1.28.4] — 2026-11-30
 
 Windows 原生通道两处收口：Windows 10 的 COM 激活器到点后真的退出（[#71](https://github.com/chromoany/dsh-notify-me/issues/71)，报告 [fgql](https://github.com/fgql)）；同一审批在手机端被裁决后，电脑端的原生 Toast 立即收起（[#72](https://github.com/chromoany/dsh-notify-me/issues/72)，报告 [No0-machine](https://github.com/No0-machine)）。
