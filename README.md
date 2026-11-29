@@ -424,6 +424,9 @@ Windows 的激活顺序是实的：已经在前台就什么都不做（最常见
 
 页面里的 `new Notification()` 在 macOS 的 DSH Desktop（`dsh-app://app`）上进不了通知中心——不弹，也不报错（`Notification.permission` 照样是 `granted`）。插件在这一平台上改走宿主：页面 POST `/__dsh-notify-me/mac-notify`，宿主（`lib/mac-notify.js`）拉起 `macos/` 下的小助手 `DSH Notify.app`，由它用 `UNUserNotificationCenter` 发一条真正的系统通知。
 
+<details>
+<summary>展开一次性准备、点击回跳、标题拆分与闸门</summary>
+
 - **一次性准备**：`bash macos/build.sh` 编译出 `macos/DSH Notify.app`（需要 Xcode Command Line Tools，几秒钟）。产物在 `.gitignore` 里，不进仓库也不进 npm 包。首次弹通知时在「系统设置 → 通知 → DSH Notify」里允许。
 - **走哪条路是自动的**：宿主只在「macOS + 桌面壳（Electron 二进制）+ 助手已编译」三个条件都满足时注册这条路由；任一不满足，`GET` 探测报 `enabled: false`，页面继续用自己原来的通知，行为与改动前一致。`dsh web`（浏览器）永远走不到这条路由。
 - **点通知回到对应对话**：小助手把会话 id 写进临时目录的 `dsh-notify-me-click.json` 并打开 `dsh://open` 抬窗；页面重新获得焦点时 `GET` 一次取走这个 id、切到对应对话，取走后即清掉，不会重复跳转。DSH 本来就处于前台时 `dsh://open` 不产生新的激活，页面收不到 `focus`，所以通知挂出后、页面在前台时还会每秒探测一次宿主（最多 120 秒），点击后 1 秒内完成切换，读到点击即停；窗口不在前台时不轮询。`autoFocus` 关掉时只抬窗不切会话。
@@ -434,9 +437,14 @@ Windows 的激活顺序是实的：已经在前台就什么都不做（最常见
 
 与抬窗路由一样，这条路由只开一个 exact 路径，其余一律拒：非 GET / POST 回 `405`（含从不回 CORS 头的预检 `OPTIONS`），非 loopback 或未放行的 `Host` / `Origin` 回 `403`，POST 缺 `x-dsh-notify-me-mac: notify` 头回 `403`，助手不存在回 `501`，请求体不是合法通知回 `400`。响应里不含系统信息，只回报助手的退出状态。
 
+</details>
+
 ### Windows 桌面端怎么发带按钮的通知
 
 页面里的 `new Notification()` 在 Windows 桌面端不会被拒，但它带不了按钮：Electron 的渲染进程收到通知请求后只把 title / body / tag / icon / silent 抄给平台，`actions` 数组整个丢掉（`shell/browser/notifications/platform_notification_service.cc` 的 `DisplayNotification()`）；`dsh-app://` 页面又注册不了 Service Worker，而按钮通知只有 Service Worker 才画得出来。于是插件把审批提醒改由宿主发原生 Toast。Windows 11 与 Windows 10 走两条不同的激活路线：Windows 11 在 AUMID 不挂 COM 激活器时，系统仍会按 XML 派发协议点击；Windows 10 不派发，必须把 AUMID 指向一个真实的 COM 激活器、按钮用后台激活（[#58](https://github.com/chromoany/dsh-notify-me/issues/58)）。
+
+<details>
+<summary>展开路由、按钮裁决、注册表与 Windows 10 激活器</summary>
 
 1.28.0 起这条路由不只发审批：不带按钮的「需要你」与「回复完成」也由宿主发。打包的 DSH 桌面壳没有注册自己的 AppUserModelID，页面 `new Notification()` 交出去的那些通知在 Windows 上好一点的被折叠、差一点连通知中心都不进（[#64](https://github.com/chromoany/dsh-notify-me/pull/64)）；宿主这条通道有自己的 AUMID，不受这个影响。原生 Toast 的图标不再由页面指定——通知平台认的是 AUMID 注册项里的 `IconUri`，所以插件随包发一张透明底的铃铛（`assets/toast-icon.png`），注册时写进当前用户级的那条键；页面通道的 `icon` 也改成同一个文件的宿主路由，不再是 DSH 的根 favicon。
 
@@ -453,6 +461,8 @@ Windows 的激活顺序是实的：已经在前台就什么都不做（最常见
 - **自动消失与收起**：原生 Toast 归 `trackToast()` 记账，普通通知 5 秒（「总是关闭 / 从不关闭」照旧），带按钮的审批不挂计时器——它按 `scenario="reminder"` 发，等 `decidePending()` 结算、或在别的客户端（手机 DSH Go 走 Remote / Relay）被答掉时随这条等待一起收回、或回到页面（`keepOnReturn` 关闭时）由 `withdrawToasts()` 收起，Windows 不会几秒后把它折进操作中心。不带按钮的提醒用平台自己的短时长；「从不关闭」时也按 `reminder` 发、常驻到点掉或回到页面，跟页面通道的语义一致。
 
 路由只开一个 exact 路径，其余一律拒：非 GET / POST 回 `405`，非 loopback 或未放行的 `Host` / `Origin` 回 `403`，POST 缺 `x-dsh-notify-me-win: toast` 头回 `403`，请求体不合法回 `400`。响应只回报投递状态，不含系统信息。
+
+</details>
 
 ## 已知限制
 

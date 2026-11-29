@@ -424,6 +424,9 @@ The cases where it will not raise are the same ones listed under [Known limitati
 
 On macOS Desktop (`dsh-app://app`) the page's own `new Notification()` never reaches the Notification Centre — nothing is shown and nothing throws (`Notification.permission` still reads `granted`). The plugin takes the host path there instead: the page POSTs `/__dsh-notify-me/mac-notify`, the host (`lib/mac-notify.js`) spawns the helper app in `macos/`, and that helper posts a real `UNUserNotificationCenter` notification.
 
+<details>
+<summary>Expand setup, click-through, title splitting and the gate</summary>
+
 - **One-time setup**: `bash macos/build.sh` builds `macos/DSH Notify.app` (needs Xcode Command Line Tools, a few seconds). The bundle is `.gitignore`d, so it is in neither the repository nor the npm package. Allow it under System Settings → Notifications → DSH Notify the first time one arrives.
 - **Which path is used is automatic**: the host registers the route only when all three hold — macOS, the desktop shell (the Electron binary), and a built helper. Otherwise the `GET` probe reports `enabled: false` and the page keeps its own notification, exactly as before this change. `dsh web` in a browser never reaches the route.
 - **Clicking returns to that conversation**: the helper writes the session id to `dsh-notify-me-click.json` in the temp directory and opens `dsh://open` to raise the window; the next time the page regains focus it `GET`s that id once, switches to the conversation and clears it, so nothing jumps twice. When DSH is already in front, `dsh://open` produces no new activation and the page gets no `focus` event, so after a native toast is posted the page also probes the host once a second while it is in front (up to 120 s): a click switches within a second and the poll stops as soon as the click is read; nothing is polled while the window is not in front. With `autoFocus` off the window is raised but the conversation is left alone.
@@ -434,9 +437,14 @@ On macOS Desktop (`dsh-app://app`) the page's own `new Notification()` never rea
 
 Like the window-raise route, this one registers exactly one exact path and refuses everything else: anything but GET / POST is `405` (including the preflight `OPTIONS`, which never gets a CORS header), a non-loopback peer or an unlisted `Host` / `Origin` is `403`, a POST without the `x-dsh-notify-me-mac: notify` header is `403`, a missing helper is `501`, and a body that is not a notification is `400`. The reply carries no system information, only the helper's exit status.
 
+</details>
+
 ### How Windows Desktop raises buttoned notifications
 
 The page's own `new Notification()` is not refused on Windows Desktop, but it cannot carry buttons: Electron's renderer hands the platform only title / body / tag / icon / silent and drops the `actions` array entirely (`DisplayNotification()` in `shell/browser/notifications/platform_notification_service.cc`); and a `dsh-app://` page cannot register a Service Worker, while only a Service Worker can draw button notifications. The plugin therefore posts approval alerts through the host as native toasts. Windows 11 and Windows 10 take two different activation routes: on Windows 11, as long as the AUMID carries no COM activator, the system still dispatches protocol clicks from the XML; Windows 10 does not dispatch them at all, so the AUMID must point at a real COM activator and the buttons must use background activation ([#58](https://github.com/chromoany/dsh-notify-me/issues/58)).
+
+<details>
+<summary>Expand routing, button handling, registration and the Windows 10 activator</summary>
 
 Since 1.28.0 this route carries more than approvals: button-less "needs you" and "reply finished" alerts go out through it too. A packaged DSH desktop shell registers no AppUserModelID of its own, so what the page hands Windows through `new Notification()` is at best folded away and at worst never reaches the notification centre ([#64](https://github.com/chromoany/dsh-notify-me/pull/64)); the host route has its own AUMID and is not affected. The toast icon no longer comes from the page either — the platform reads `IconUri` off the AUMID registration, so the plugin ships a transparent-background bell (`assets/toast-icon.png`) and writes it into that current-user key; the page channel's `icon` was switched to the same file served by the host route, instead of DSH's root favicon.
 
@@ -453,6 +461,8 @@ Since 1.28.0 this route carries more than approvals: button-less "needs you" and
 - **Auto-dismiss and withdrawal**: native toasts are tracked by `trackToast()`: a plain toast closes after 5 s ("always close" / "never close" still apply), a buttoned approval carries no timer at all — it goes out with `scenario="reminder"`, so Windows does not fold it into Action Center after a few seconds, and it is withdrawn by `decidePending()` once answered, by the wait teardown when the approval is decided on another client (DSH Go over Remote / Relay), or by `withdrawToasts()` when you return to the page (unless "keep alerts when you come back" is on). A button-less alert takes the platform's own short duration, except under "never close", where it also goes out with `scenario="reminder"` and stays until dismissed or until you come back — the same semantics as the page channel.
 
 Like the other routes, this one registers exactly one exact path and refuses everything else: anything but GET / POST is `405`, a non-loopback peer or an unlisted `Host` / `Origin` is `403`, a POST without the `x-dsh-notify-me-win: toast` header is `403`, and a body that is not a valid notification is `400`. The reply reports the delivery status only, never system information.
+
+</details>
 
 ## Known limitations
 
