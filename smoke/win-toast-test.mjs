@@ -372,6 +372,22 @@ try {
     'the callback declares the AUMID as LPWStr');
   assert(activatorPs1.includes('[MarshalAs(UnmanagedType.LPWStr)] string invokedArgs'),
     'the callback declares the arguments as LPWStr');
+  // The idle timer fires on a thread-pool thread. PostQuitMessage from there
+  // queues WM_QUIT for a thread that pumps nothing, so the loop -- and the
+  // process -- outlived the host as a stray PowerShell (#71). The quit must be
+  // posted to the thread that owns the loop, and that queue must exist before
+  // the timer is armed, or the post is refused.
+  assert(!activatorPs1.includes('static extern void PostQuitMessage'),
+    'the idle timer does not post WM_QUIT to its own thread');
+  assert(activatorPs1.includes('MainThreadId = GetCurrentThreadId()') &&
+    activatorPs1.includes('PostThreadMessage(MainThreadId, WM_QUIT'),
+    'the idle timer quits the thread that owns the message loop');
+  assert(activatorPs1.indexOf('PeekMessage(out warmup') < activatorPs1.indexOf('new Timer('),
+    'the message queue exists before the idle timer can fire');
+  assert(activatorPs1.includes('Environment.Exit(0)'),
+    'a refused post still ends the process');
+  assert(activatorPs1.includes('Run($actionDir, $CLSID, $ACTIVE_MINUTES * 60 * 1000)'),
+    'the script hands the activator its idle window in milliseconds');
 
   // 3j. A refused registration is retried, not cached for the life of the host:
   // one transient `reg add` refusal (an antivirus holding the key open, a locked
@@ -419,4 +435,4 @@ try {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
-console.log('win toast route OK: desktop gate, 405/403/501/400, payload, HKCU protocol + app identity, COM activation on Windows 10, tokens (single-use/TTL), remove');
+console.log('win toast route OK: desktop gate, 405/403/501/400, payload, HKCU protocol + app identity, COM activation on Windows 10, idle self-exit, tokens (single-use/TTL), remove');

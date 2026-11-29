@@ -23,7 +23,10 @@
 # directory the page already polls, so the approval pipeline downstream of the
 # click is the same code path Windows 11 uses (lib/win-toast.js takeActions).
 # The process exits after ACTIVE_MINUTES so a long-lived user session does not
-# keep a stray PowerShell around; a later click starts it again on demand.
+# keep a stray PowerShell around; a later click starts it again on demand. The
+# idle timer fires on a thread-pool thread, so it posts WM_QUIT to the thread
+# that owns the message loop instead of calling PostQuitMessage (which only
+# reaches the calling thread, i.e. the pool thread nobody pumps -- issue #71).
 #
 # Pure ASCII on purpose: Windows PowerShell 5.1 decodes a BOM-less script with
 # the ANSI code page, so any non-ASCII byte here would arrive mangled.
@@ -130,7 +133,11 @@ namespace DshNotifyMe
         [DllImport("user32.dll")]
         static extern IntPtr DispatchMessage(ref MSG msg);
         [DllImport("user32.dll")]
-        static extern void PostQuitMessage(int code);
+        static extern bool PeekMessage(out MSG msg, IntPtr hwnd, uint min, uint max, uint remove);
+        [DllImport("user32.dll")]
+        static extern bool PostThreadMessage(uint idThread, uint msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("kernel32.dll")]
+        static extern uint GetCurrentThreadId();
 
         [StructLayout(LayoutKind.Sequential)]
         public struct MSG
@@ -144,28 +151,44 @@ namespace DshNotifyMe
             public int y;
         }
 
+        const uint WM_QUIT = 0x0012;
+        const uint PM_NOREMOVE = 0x0000;
+
         static readonly object Gate = new object();
         static Timer Idle;
-        static int Minutes = 10;
+        static int IdleMs = 600000;
+        static uint MainThreadId;
+        static bool Stopping;
 
+        // Called on a thread-pool thread by the idle timer. Posting WM_QUIT to
+        // this thread would drop it on a queue nothing services, leaving the
+        // loop below (and the process) alive for good; the queue that matters
+        // is the one Run created for the thread that pumps it. If the post
+        // fails there is nothing left to unwind, so leave instead of lingering.
         static void Quit(object state)
         {
-            PostQuitMessage(0);
+            lock (Gate) {
+                if (Stopping) return;
+                Stopping = true;
+            }
+            if (!PostThreadMessage(MainThreadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero)) {
+                Environment.Exit(0);
+            }
         }
 
         public static void Touch()
         {
             lock (Gate) {
-                if (Idle == null) return;
+                if (Idle == null || Stopping) return;
                 Idle.Change(Timeout.Infinite, Timeout.Infinite);
-                Idle.Change(Minutes, Timeout.Infinite);
+                Idle.Change(IdleMs, Timeout.Infinite);
             }
         }
 
-        public static int Run(string actionDir, string clsid, int minutes)
+        public static int Run(string actionDir, string clsid, int idleMs)
         {
             Inbox.ActionDir = actionDir;
-            Minutes = minutes * 60 * 1000;
+            IdleMs = idleMs;
             Guid id = new Guid(clsid);
             uint cookie;
             int hr = CoRegisterClassObject(ref id, new Factory(), 4 /* CLSCTX_LOCAL_SERVER */, 1 /* REGCLS_MULTIPLEUSE */, out cookie);
@@ -173,13 +196,23 @@ namespace DshNotifyMe
                 Console.Error.WriteLine("CoRegisterClassObject failed 0x" + hr.ToString("X8"));
                 return 3;
             }
-            Idle = new Timer(new TimerCallback(Quit), null, Minutes, Timeout.Infinite);
+            // A thread has no message queue until it asks for one, and
+            // PostThreadMessage refuses a thread that has none. Create it
+            // before the timer is armed so a short idle window cannot fire
+            // between the two.
+            MainThreadId = GetCurrentThreadId();
+            MSG warmup;
+            PeekMessage(out warmup, IntPtr.Zero, 0, 0, PM_NOREMOVE);
+            Idle = new Timer(new TimerCallback(Quit), null, IdleMs, Timeout.Infinite);
             MSG msg;
             while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0) {
                 TranslateMessage(ref msg);
                 DispatchMessage(ref msg);
             }
-            Idle.Dispose();
+            lock (Gate) {
+                Stopping = true;
+                Idle.Dispose();
+            }
             CoRevokeClassObject(cookie);
             return 0;
         }
@@ -194,4 +227,4 @@ try {
     exit 4
 }
 
-exit [DshNotifyMe.Server]::Run($actionDir, $CLSID, $ACTIVE_MINUTES)
+exit [DshNotifyMe.Server]::Run($actionDir, $CLSID, $ACTIVE_MINUTES * 60 * 1000)
