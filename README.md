@@ -150,7 +150,7 @@ dsh-notify-me 把「监督」和「守在屏幕前」解耦：只在真的出现
 - **「当前对话不弹通知」何时补发**：窗口转到后台或闲置超时后照常提醒；若你已处理掉就作废。
 - **「回复完成」三档**：「仅后台」＝不在看页面才提醒；「仅当前对话静默」＝屏幕上那条静默、别的对话照常提醒，多开对话时有用；「总是提醒」＝从不静默。老配置里的「窗口在前台时也提醒『回复完成』」开关自动迁移到这一项。
 - **Goal 还在跑的时候不报「回复完成」**：连续 Goal 的每一轮在宿主看来都是普通的一轮结束，但它只是中间步骤，下一轮马上接着跑。这类轮次现在不提醒，等 Goal 真的停下（完成、暂停、阻塞）才报最后一条；取不到 Goal 状态时（更老的宿主）照旧提醒。
-- **「离开时保留」**：你人在页面前时，普通通知几秒后自己收；人不在时收到的那条留在通知中心等你回来。回到页面（点任务栏、Alt+Tab、点通知、还原最小化的窗口都算）就立刻收起，三种设置都不影响这一条——不看通知中心，也不会被遗留通知挡着。**打开「回到页面也保留提醒」后，回到页面这一条也不再收起**，通知留到你点掉或点「关闭」，系统通知样式设成「持续」时会一直挂在屏幕上。带「同意 / 拒绝」的通知不设自动撤回，留到你点按钮、回页面把请求答掉、或被新请求顶替为止（仅 Web 端的 Service Worker 通知如此）；macOS 桌面端画不出按钮的审批通知按 12 秒收，Windows 桌面端带按钮的原生审批 Toast 则不再自动收——它用 `scenario="reminder"` 发出去，Windows 不会几秒后把它折进操作中心，一直留到你作答、或回到页面时由 `withdrawToasts()` 收（[#53](https://github.com/chromoany/dsh-notify-me/issues/53)）。宿主发出的原生通知（Windows 原生 Toast、macOS 通知中心）同样归这套记账管：人不在时同样不撤，回到页面同样收起（该开关打开时也保留），「总是关闭 / 从不关闭」也管得到它们。
+- **「离开时保留」**：你人在页面前时，普通通知几秒后自己收；人不在时收到的那条留在通知中心等你回来。回到页面（点任务栏、Alt+Tab、点通知、还原最小化的窗口都算）就立刻收起，三种设置都不影响这一条——不看通知中心，也不会被遗留通知挡着。**打开「回到页面也保留提醒」后，回到页面这一条也不再收起**，通知留到你点掉或点「关闭」，系统通知样式设成「持续」时会一直挂在屏幕上。带「同意 / 拒绝」的通知不设自动撤回，留到你点按钮、回页面把请求答掉、或被新请求顶替为止（仅 Web 端的 Service Worker 通知如此）；macOS 桌面端画不出按钮的审批通知按 12 秒收，Windows 桌面端带按钮的原生审批 Toast 则不再自动收——它用 `scenario="reminder"` 发出去，Windows 不会几秒后把它折进操作中心，一直留到你作答、在别的客户端把同一请求答掉、或回到页面时由 `withdrawToasts()` 收（[#53](https://github.com/chromoany/dsh-notify-me/issues/53)）。宿主发出的原生通知（Windows 原生 Toast、macOS 通知中心）同样归这套记账管：人不在时同样不撤，回到页面同样收起（该开关打开时也保留），「总是关闭 / 从不关闭」也管得到它们。
 - **点击通知的兜底**：桌面端抬不起来时只切对话，原因记在 `debug().raiseLast` 里；关掉这一项后点通知不做任何事。
 
 </details>
@@ -450,7 +450,7 @@ Windows 的激活顺序是实的：已经在前台就什么都不做（最常见
 - **为什么 Windows 10 要单独一条路**：Windows 10（build < 22000）缺 Windows 11 那条「没有 COM 激活器也照 XML 派发协议激活」的实现——修复只落在 18967 之后的预览分支，没进 19041 / 19045 的服务分支（[microsoft-ui-xaml#1939](https://github.com/microsoft/microsoft-ui-xaml/issues/1939)）。19045 上实测过：AUMID + 空存根 + 开始菜单快捷方式都补齐，点按钮、点正文仍然只把通知收掉（[#41](https://github.com/chromoany/dsh-notify-me/issues/41)）。1.21.3 到 1.25.0 索性在 build < 22000 上不发 Toast；现在改成装一个真实 COM 激活器，点下去就进 `INotificationActivationCallback`，不依赖系统对未打包应用的宽容。
 - **不弹的场合**：非 Windows 桌面宿主、`winToast.enabled: false`、`powershell.exe` 不存在、或 Windows 10 上激活器脚本缺失（`reason` 分别是 `disabled` / `helper-missing`），路由报 `enabled: false`（`501`），页面继续用自己那条不带按钮的通知，行为与改动前一致。
 - **关掉它**：在 profile 的 patch 层给 `notify-me` 加 `winToast: { enabled: false }`，三种提醒都回到页面自己的通知（审批没有按钮）。
-- **自动消失与收起**：原生 Toast 归 `trackToast()` 记账，普通通知 5 秒（「总是关闭 / 从不关闭」照旧），带按钮的审批不挂计时器——它按 `scenario="reminder"` 发，等 `decidePending()` 结算或回到页面（`keepOnReturn` 关闭时）由 `withdrawToasts()` 收起，Windows 不会几秒后把它折进操作中心。不带按钮的提醒用平台自己的短时长；「从不关闭」时也按 `reminder` 发、常驻到点掉或回到页面，跟页面通道的语义一致。
+- **自动消失与收起**：原生 Toast 归 `trackToast()` 记账，普通通知 5 秒（「总是关闭 / 从不关闭」照旧），带按钮的审批不挂计时器——它按 `scenario="reminder"` 发，等 `decidePending()` 结算、或在别的客户端（手机 DSH Go 走 Remote / Relay）被答掉时随这条等待一起收回、或回到页面（`keepOnReturn` 关闭时）由 `withdrawToasts()` 收起，Windows 不会几秒后把它折进操作中心。不带按钮的提醒用平台自己的短时长；「从不关闭」时也按 `reminder` 发、常驻到点掉或回到页面，跟页面通道的语义一致。
 
 路由只开一个 exact 路径，其余一律拒：非 GET / POST 回 `405`，非 loopback 或未放行的 `Host` / `Origin` 回 `403`，POST 缺 `x-dsh-notify-me-win: toast` 头回 `403`，请求体不合法回 `400`。响应只回报投递状态，不含系统信息。
 
@@ -546,6 +546,7 @@ npm pack --dry-run               # 预览发布包
 <a href="https://github.com/YellowRandy"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/YellowRandy.png" width="40" height="40" alt="@YellowRandy" title="YellowRandy"></a>
 <a href="https://github.com/Yan-Jack-jie"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/Yan-Jack-jie.png" width="40" height="40" alt="@Yan-Jack-jie" title="Yan-Jack-jie"></a>
 <a href="https://github.com/SummerRay160"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/SummerRay160.png" width="40" height="40" alt="@SummerRay160" title="SummerRay160"></a>
+<a href="https://github.com/No0-machine"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/No0-machine.png" width="40" height="40" alt="@No0-machine" title="No0-machine"></a>
 
 <details>
 <summary>展开</summary>
@@ -581,7 +582,7 @@ npm pack --dry-run               # 预览发布包
 | [@yangmin19990201-crypto](https://github.com/yangmin19990201-crypto) | [#37](https://github.com/chromoany/dsh-notify-me/issues/37)：同一 `800A004C` 的独立复现与根因核对（1.20.1） |
 | [@TianqiCai](https://github.com/TianqiCai) | [#38](https://github.com/chromoany/dsh-notify-me/pull/38)：macOS 前台点通知不切会话的修复（1.21.0 收编） |
 | [@MVennn](https://github.com/MVennn) | [#40](https://github.com/chromoany/dsh-notify-me/issues/40)：原生审批 Toast 点正文不唤醒最小化/托盘窗口的报障与定位（1.21.0 修复） |
-| [@fgql](https://github.com/fgql) | [#41](https://github.com/chromoany/dsh-notify-me/issues/41) / [#42](https://github.com/chromoany/dsh-notify-me/issues/42)：审批 Toast 按钮不派发协议激活、桌面端窗口越抬越沉（1.21.2–1.21.4 修复） |
+| [@fgql](https://github.com/fgql) | [#41](https://github.com/chromoany/dsh-notify-me/issues/41) / [#42](https://github.com/chromoany/dsh-notify-me/issues/42)：审批 Toast 按钮不派发协议激活、桌面端窗口越抬越沉（1.21.2–1.21.4 修复）；[#71](https://github.com/chromoany/dsh-notify-me/issues/71)：Windows 10 上从托盘退出后残留一个隐藏的 `powershell.exe` 激活器，指出 `PostQuitMessage` 投给了计时器所在的线程池线程（1.28.4 修复） |
 | [@you9you](https://github.com/you9you) | [#43](https://github.com/chromoany/dsh-notify-me/pull/43)：关掉「提醒音」后页面仍占音频输出设备的报障、管道级复现与首版补丁（1.21.5 收编） |
 | [@Mz135mz](https://github.com/Mz135mz) | [#44](https://github.com/chromoany/dsh-notify-me/issues/44)：客户端半身从未 apply 的报障与双向复现（1.21.6 修复） |
 | [@01101sam](https://github.com/01101sam) | [#45](https://github.com/chromoany/dsh-notify-me/pull/45) / [#46](https://github.com/chromoany/dsh-notify-me/pull/46)：连续 Goal 中间轮次误报「回复完成」的诊断与首版补丁、Telegram 外部推送（1.22.0 收编） |
@@ -595,6 +596,7 @@ npm pack --dry-run               # 预览发布包
 | [@YellowRandy](https://github.com/YellowRandy) | [#62](https://github.com/chromoany/dsh-notify-me/issues/62)：1.26.0 上「测试角标」卡在 3、角标与插件总开关点后界面不刷新的报障，以及把根因指到 `setCfg(setConfigLocal(...))` 的静态定位（1.27.2 修复，顺带补上缺 `clearAppBadge` 时的清角标退路） |
 | [@Yan-Jack-jie](https://github.com/Yan-Jack-jie) | [#64](https://github.com/chromoany/dsh-notify-me/pull/64)：打包的 Windows 桌面壳里不带按钮的提醒（「需要你」「回复完成」）根本不弹的报障、把根因指到壳从未注册自己的 AppUserModelID，并给出补丁（1.28.0 收编，另补点击抬窗、宿主拒绝时回退页面通道与「从不关闭」的常驻） |
 | [@SummerRay160](https://github.com/SummerRay160) | [#66](https://github.com/chromoany/dsh-notify-me/issues/66)：Windows 通知图标是 DSH 的黑鲸鱼、在深色通知上看不清的报障，指出图标取的是页面 favicon、包内根本没有图片；以及通知权限被拒时 `debug().lastToastReject` 与 `api.test()` 仍说「已发送」（1.28.0 修复） |
+| [@No0-machine](https://github.com/No0-machine) | [#72](https://github.com/chromoany/dsh-notify-me/issues/72)：手机端（DSH Go / Remote）裁决审批后电脑端原生 Toast 不收起、滞留到自动消失超时的报障与复现步骤，指出只有页面上的点击才会撤回它（1.28.4 修复） |
 
 </details>
 
