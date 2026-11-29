@@ -547,6 +547,7 @@ npm pack --dry-run               # 预览发布包
 <a href="https://github.com/Yan-Jack-jie"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/Yan-Jack-jie.png" width="40" height="40" alt="@Yan-Jack-jie" title="Yan-Jack-jie"></a>
 <a href="https://github.com/SummerRay160"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/SummerRay160.png" width="40" height="40" alt="@SummerRay160" title="SummerRay160"></a>
 <a href="https://github.com/No0-machine"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/No0-machine.png" width="40" height="40" alt="@No0-machine" title="No0-machine"></a>
+<a href="https://github.com/abworks-dev"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/abworks-dev.png" width="40" height="40" alt="@abworks-dev" title="abworks-dev"></a>
 
 <details>
 <summary>展开</summary>
@@ -597,6 +598,7 @@ npm pack --dry-run               # 预览发布包
 | [@Yan-Jack-jie](https://github.com/Yan-Jack-jie) | [#64](https://github.com/chromoany/dsh-notify-me/pull/64)：打包的 Windows 桌面壳里不带按钮的提醒（「需要你」「回复完成」）根本不弹的报障、把根因指到壳从未注册自己的 AppUserModelID，并给出补丁（1.28.0 收编，另补点击抬窗、宿主拒绝时回退页面通道与「从不关闭」的常驻） |
 | [@SummerRay160](https://github.com/SummerRay160) | [#66](https://github.com/chromoany/dsh-notify-me/issues/66)：Windows 通知图标是 DSH 的黑鲸鱼、在深色通知上看不清的报障，指出图标取的是页面 favicon、包内根本没有图片；以及通知权限被拒时 `debug().lastToastReject` 与 `api.test()` 仍说「已发送」（1.28.0 修复） |
 | [@No0-machine](https://github.com/No0-machine) | [#72](https://github.com/chromoany/dsh-notify-me/issues/72)：手机端（DSH Go / Remote）裁决审批后电脑端原生 Toast 不收起、滞留到自动消失超时的报障与复现步骤，指出只有页面上的点击才会撤回它（1.28.4 修复） |
+| [@abworks-dev](https://github.com/abworks-dev) | [#73](https://github.com/chromoany/dsh-notify-me/issues/73)：默认安装下页面每 60 秒一次的 `host-bridge` 探测在 DevTools 里刷出一条 404 的报障，提议关闭时回无正文 204（1.28.5 修复） |
 
 </details>
 

@@ -547,6 +547,7 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 <a href="https://github.com/Yan-Jack-jie"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/Yan-Jack-jie.png" width="40" height="40" alt="@Yan-Jack-jie" title="Yan-Jack-jie"></a>
 <a href="https://github.com/SummerRay160"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/SummerRay160.png" width="40" height="40" alt="@SummerRay160" title="SummerRay160"></a>
 <a href="https://github.com/No0-machine"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/No0-machine.png" width="40" height="40" alt="@No0-machine" title="No0-machine"></a>
+<a href="https://github.com/abworks-dev"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/abworks-dev.png" width="40" height="40" alt="@abworks-dev" title="abworks-dev"></a>
 
 <details>
 <summary>Show</summary>
@@ -597,6 +598,7 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 | [@Yan-Jack-jie](https://github.com/Yan-Jack-jie) | [#64](https://github.com/chromoany/dsh-notify-me/pull/64): the report that button-less alerts ("needs you", "reply finished") never appear on the packaged Windows shell, the root cause (the shell never registers its own AppUserModelID), and a patch (picked up in 1.28.0, plus click-to-raise, falling back to the page channel when the host refuses, and a persistent "never close" toast) |
 | [@SummerRay160](https://github.com/SummerRay160) | [#66](https://github.com/chromoany/dsh-notify-me/issues/66): the Windows icon is DSH's black whale and disappears on dark toasts, pointing out that it is the page favicon while the package ships no image at all, plus `debug().lastToastReject` and `api.test()` still claiming delivery when notifications are not permitted (fixed in 1.28.0) |
 | [@No0-machine](https://github.com/No0-machine) | [#72](https://github.com/chromoany/dsh-notify-me/issues/72): after the same approval was decided on the phone (DSH Go over Remote), the desktop's native approval toast stayed up until it timed out; steps to reproduce, and the note that only a click on the page withdrew it (fixed in 1.28.4) |
+| [@abworks-dev](https://github.com/abworks-dev) | [#73](https://github.com/chromoany/dsh-notify-me/issues/73): the default install's `host-bridge` probe putting a 404 in DevTools every 60 seconds, and the proposal to answer a bodyless 204 while the bridge is closed (fixed in 1.28.5) |
 
 </details>
 
