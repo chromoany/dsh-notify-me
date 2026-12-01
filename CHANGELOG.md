@@ -2,6 +2,24 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.6] — 2026-12-01
+
+Windows 上不再按 build 号分流激活路线：按钮与正文点击一律进 AUMID 挂的 COM 激活器（[#74](https://github.com/chromoany/dsh-notify-me/issues/74)，报告 [baolang00](https://github.com/baolang00)）。Windows 11 23H2（22631）的实测证实 `activationType="protocol"` 的点击根本不会被派发——与 19045 上的 [#41](https://github.com/chromoany/dsh-notify-me/issues/41) 是同一种失败，而 COM 激活器在 19045、22631、26200 上都收到了点击。
+
+### 修复
+
+- **22631 上审批 Toast 的按钮点了没反应**（[#74](https://github.com/chromoany/dsh-notify-me/issues/74)，报告 [baolang00](https://github.com/baolang00)）：自 1.25.0 起按 `osBuild < 22000` 分流——Windows 10 装真实 COM 激活器，Windows 11 只在 `CustomActivator` 里留一个空 CLSID 存根，指望系统照 XML 派发 `activationType="protocol"`。那条「Windows 11 会派发」的行为只实测于 26200；22631 上 TWinUI 事件日志没有任何激活记录，点击只把通知收掉，动作目录一个文件都没多出来。现在协议路线整体删除：`WIN_ACTIVATION_BUILD`、`comActivation` 与生成 `notify-handler.vbs` 的那套代码一并去掉，`activationType` 恒为 `background`，`LocalServer32` 在任何 build 上都指向 `lib/win-toast-activator.ps1`。不再猜 build——这个猜测已经错了两次（[#41](https://github.com/chromoany/dsh-notify-me/issues/41)、[#74](https://github.com/chromoany/dsh-notify-me/issues/74)）。
+- **升级后不留悬空注册**：升级的 profile 里还留着旧版写的 `HKCU\Software\Classes\dsh-notify-me` 协议键与它指向的 `notify-handler.vbs`。现在注册时先 `reg delete HKCU\Software\Classes\dsh-notify-me /f`，删键成功才删那份 VBS，注册表里不会出现指向已删文件的入口，旧 Toast 上的残留点击也就不会弹 WSH「找不到脚本」。两步都是尽力而为，失败不影响注册本身。
+
+### 测试
+
+- `smoke/win-toast-test.mjs`：注册断言从「Windows 11 七条 / Windows 10 八条」改成「先 `reg delete` 旧协议键，再写 `DisplayName` / `CustomActivator` / `IconUri` / `LocalServer32`」；先预置一份 `notify-handler.vbs`，断言删键成功后被删掉；payload 断言 `comActivation` 已不存在；`osBuild: 19045` 的分支用例整段删除；`lib/win-toast.ps1` 的断言改为恒有 `$activationAttribute = ' activationType="background"'`、不含 `comActivation`；失败重试用例的第一条失败命令变成被忽略的 `reg delete`。
+
+### 文档
+
+- 四份 README（zh / en / zh-TW / ru）把「Windows 11 走协议派发、Windows 10 走 COM 激活器」整段换成单一 COM 路线：`activationType="background"`、`LocalServer32`、旧协议键的清理，以及为什么不再按 build 分流（microsoft-ui-xaml#1939 的修复只进了 18967 之后的预览分支，没进 19041 / 19045 的服务分支）。
+- `docs/console-config*.md` 的 `winToast` 说明、`docs/testing*.md` 的测试描述同步；设置页「快速裁决」的提示不再说 Windows 11 派发协议点击。
+
 ## [1.28.5] — 2026-11-30
 
 页面桥接路由改为始终注册：`hostFallback` 与 `relay` 都关闭时，`GET` / `HEAD` 回无正文的 `204`，`POST` 回 `404`，默认安装里每 60 秒一次的探测不再往 DevTools 里刷一条失败的 404（[#73](https://github.com/chromoany/dsh-notify-me/issues/73)，报告 [abworks-dev](https://github.com/abworks-dev)）。客户端早已把 204 归入 `unavailable`，页面侧无需改动。
