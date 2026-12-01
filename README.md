@@ -561,6 +561,7 @@ npm pack --dry-run               # 预览发布包
 <a href="https://github.com/No0-machine"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/No0-machine.png" width="40" height="40" alt="@No0-machine" title="No0-machine"></a>
 <a href="https://github.com/abworks-dev"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/abworks-dev.png" width="40" height="40" alt="@abworks-dev" title="abworks-dev"></a>
 <a href="https://github.com/baolang00"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/baolang00.png" width="40" height="40" alt="@baolang00" title="baolang00"></a>
+<a href="https://github.com/lhy1111"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/lhy1111.png" width="40" height="40" alt="@lhy1111" title="lhy1111"></a>
 
 <details>
 <summary>展开</summary>
@@ -613,6 +614,7 @@ npm pack --dry-run               # 预览发布包
 | [@No0-machine](https://github.com/No0-machine) | [#72](https://github.com/chromoany/dsh-notify-me/issues/72)：手机端（DSH Go / Remote）裁决审批后电脑端原生 Toast 不收起、滞留到自动消失超时的报障与复现步骤，指出只有页面上的点击才会撤回它（1.28.4 修复） |
 | [@abworks-dev](https://github.com/abworks-dev) | [#73](https://github.com/chromoany/dsh-notify-me/issues/73)：默认安装下页面每 60 秒一次的 `host-bridge` 探测在 DevTools 里刷出一条 404 的报障，提议关闭时回无正文 204（1.28.5 修复） |
 | [@baolang00](https://github.com/baolang00) | [#74](https://github.com/chromoany/dsh-notify-me/issues/74)：Windows 11 23H2（22631）上审批 Toast 按钮点了没反应的报障，附事件日志、动作目录与改动前后的对照实测，把问题定位到 build 分流本身（1.28.6 修复） |
+| [@lhy1111](https://github.com/lhy1111) | [#75](https://github.com/chromoany/dsh-notify-me/issues/75)：macOS「镜像或共享屏幕」下通知被系统整体静音的诊断——`usernoted` 有投递记录、`donotdisturbd` 判 `suppressed` 且原因 `display shared`，附 356 条与 91 条的前后对照；以及助手编译晚于宿主启动时永远认不出、`lsregister` 从未执行的定位（1.28.7 修复） |
 
 </details>
 
