@@ -558,6 +558,7 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 <a href="https://github.com/SummerRay160"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/SummerRay160.png" width="40" height="40" alt="@SummerRay160" title="SummerRay160"></a>
 <a href="https://github.com/No0-machine"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/No0-machine.png" width="40" height="40" alt="@No0-machine" title="No0-machine"></a>
 <a href="https://github.com/abworks-dev"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/abworks-dev.png" width="40" height="40" alt="@abworks-dev" title="abworks-dev"></a>
+<a href="https://github.com/baolang00"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/baolang00.png" width="40" height="40" alt="@baolang00" title="baolang00"></a>
 
 <details>
 <summary>Show</summary>
@@ -609,6 +610,7 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 | [@SummerRay160](https://github.com/SummerRay160) | [#66](https://github.com/chromoany/dsh-notify-me/issues/66): the Windows icon is DSH's black whale and disappears on dark toasts, pointing out that it is the page favicon while the package ships no image at all, plus `debug().lastToastReject` and `api.test()` still claiming delivery when notifications are not permitted (fixed in 1.28.0) |
 | [@No0-machine](https://github.com/No0-machine) | [#72](https://github.com/chromoany/dsh-notify-me/issues/72): after the same approval was decided on the phone (DSH Go over Remote), the desktop's native approval toast stayed up until it timed out; steps to reproduce, and the note that only a click on the page withdrew it (fixed in 1.28.4) |
 | [@abworks-dev](https://github.com/abworks-dev) | [#73](https://github.com/chromoany/dsh-notify-me/issues/73): the default install's `host-bridge` probe putting a 404 in DevTools every 60 seconds, and the proposal to answer a bodyless 204 while the bridge is closed (fixed in 1.28.5) |
+| [@baolang00](https://github.com/baolang00) | [#74](https://github.com/chromoany/dsh-notify-me/issues/74): approval-toast button clicks doing nothing on Windows 11 23H2 (22631), with event-log, action-directory and before/after evidence that pointed at the build split itself (fixed in 1.28.6) |
 
 </details>
 

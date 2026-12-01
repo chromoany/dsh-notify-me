@@ -650,6 +650,7 @@ npm pack --dry-run               # посмотреть, что попадёт �
 <a href="https://github.com/SummerRay160"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/SummerRay160.png" width="40" height="40" alt="@SummerRay160" title="SummerRay160"></a>
 <a href="https://github.com/No0-machine"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/No0-machine.png" width="40" height="40" alt="@No0-machine" title="No0-machine"></a>
 <a href="https://github.com/abworks-dev"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/abworks-dev.png" width="40" height="40" alt="@abworks-dev" title="abworks-dev"></a>
+<a href="https://github.com/baolang00"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/baolang00.png" width="40" height="40" alt="@baolang00" title="baolang00"></a>
 
 <details>
 <summary>Показать</summary>
@@ -701,6 +702,7 @@ npm pack --dry-run               # посмотреть, что попадёт �
 | [@SummerRay160](https://github.com/SummerRay160) | [#66](https://github.com/chromoany/dsh-notify-me/issues/66): иконка уведомления в Windows — чёрный кит DSH, который теряется на тёмных уведомлениях; указано, что это фавикон страницы, а картинки в пакете нет; плюс `debug().lastToastReject` и `api.test()`, которые сообщали об отправке при запрещённых уведомлениях (исправлено в 1.28.0) |
 | [@No0-machine](https://github.com/No0-machine) | [#72](https://github.com/chromoany/dsh-notify-me/issues/72): после решения того же запроса на телефоне (DSH Go через Remote) нативное уведомление подтверждения на компьютере висело до таймаута; шаги воспроизведения и указание, что снимал его только клик на странице (исправлено в 1.28.4) |
 | [@abworks-dev](https://github.com/abworks-dev) | [#73](https://github.com/chromoany/dsh-notify-me/issues/73): в установке по умолчанию проба `host-bridge` каждые 60 секунд оставляла 404 в DevTools; предложение отвечать пустым 204, пока мост закрыт (исправлено в 1.28.5) |
+| [@baolang00](https://github.com/baolang00) | [#74](https://github.com/chromoany/dsh-notify-me/issues/74): клики по кнопкам в уведомлении об одобрении не работают на Windows 11 23H2 (22631); журнал событий, каталог действий и замеры «до/после» указали на само разделение по номеру сборки (исправлено в 1.28.6) |
 
 </details>
 

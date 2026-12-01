@@ -558,6 +558,7 @@ npm pack --dry-run               # 預覽釋出包
 <a href="https://github.com/SummerRay160"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/SummerRay160.png" width="40" height="40" alt="@SummerRay160" title="SummerRay160"></a>
 <a href="https://github.com/No0-machine"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/No0-machine.png" width="40" height="40" alt="@No0-machine" title="No0-machine"></a>
 <a href="https://github.com/abworks-dev"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/abworks-dev.png" width="40" height="40" alt="@abworks-dev" title="abworks-dev"></a>
+<a href="https://github.com/baolang00"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/baolang00.png" width="40" height="40" alt="@baolang00" title="baolang00"></a>
 
 <details>
 <summary>展開</summary>
@@ -609,6 +610,7 @@ npm pack --dry-run               # 預覽釋出包
 | [@SummerRay160](https://github.com/SummerRay160) | [#66](https://github.com/chromoany/dsh-notify-me/issues/66)：Windows 通知圖示是 DSH 的黑鯨魚、在深色通知上看不清的報障，指出圖示取的是頁面 favicon、包內根本沒有圖片；以及通知權限被拒時 `debug().lastToastReject` 與 `api.test()` 仍說「已傳送」（1.28.0 修復） |
 | [@No0-machine](https://github.com/No0-machine) | [#72](https://github.com/chromoany/dsh-notify-me/issues/72)：手機端（DSH Go / Remote）裁決核准後電腦端原生 Toast 不收起、滯留到自動消失逾時的報障與重現步驟，指出只有頁面上的點擊才會撤回它（1.28.4 修復） |
 | [@abworks-dev](https://github.com/abworks-dev) | [#73](https://github.com/chromoany/dsh-notify-me/issues/73)：預設安裝下頁面每 60 秒一次的 `host-bridge` 探測在 DevTools 裡刷出一條 404 的報障，提議關閉時回無正文 204（1.28.5 修復） |
+| [@baolang00](https://github.com/baolang00) | [#74](https://github.com/chromoany/dsh-notify-me/issues/74)：Windows 11 23H2（22631）上核准 Toast 按鈕點選無效的報障，附事件日誌、動作目錄與改動前後的對照實測，定位到 build 分流本身（1.28.6 修復） |
 
 </details>
 
