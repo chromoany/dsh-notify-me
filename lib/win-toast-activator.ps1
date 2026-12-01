@@ -1,12 +1,13 @@
 # COM local server for dsh-notify-me's approval toasts.
 #
-# Windows 10 never dispatches `activationType="protocol"` for an unpackaged
-# desktop app: with a stub CustomActivator (a CLSID that has no LocalServer32)
-# the toast pops up and the click is dropped on the floor (microsoft-ui-xaml
-# #1939 -- fixed in 18967, i.e. Windows 11; nothing was backported to the
-# 19041/19045 branch). The shell only delivers the activation when the AUMID's
-# CustomActivator names a real COM server, so on Windows 10 lib/win-toast.js
-# registers this script as that server's LocalServer32:
+# The shell does not dispatch `activationType="protocol"` for an unpackaged
+# desktop app reliably. On 19045 and 22631 a click under a stub CustomActivator
+# (a CLSID with no LocalServer32) only dismissed the toast and the activation was
+# dropped -- microsoft-ui-xaml #1939 fixed that in 18967 (Windows 11) and nothing
+# was backported to the 19041/19045 branch, while #74 shows the gap reaches
+# 22631. Build 26200 does dispatch it, but that is one build, not a rule. So on
+# every build lib/win-toast.js registers this script as the AUMID's
+# LocalServer32:
 #
 #   powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
 #       -File win-toast-activator.ps1 -ActionDir <actions dir>   (COM appends -Embedding)
@@ -21,7 +22,8 @@
 #
 # Every activation is recorded as `dsh-notify-me://<invokedArgs>` in the actions
 # directory the page already polls, so the approval pipeline downstream of the
-# click is the same code path Windows 11 uses (lib/win-toast.js takeActions).
+# click is the code path the page uses on every build (lib/win-toast.js
+# takeActions).
 # The process exits after ACTIVE_MINUTES so a long-lived user session does not
 # keep a stray PowerShell around; a later click starts it again on demand. The
 # idle timer fires on a thread-pool thread, so it posts WM_QUIT to the thread

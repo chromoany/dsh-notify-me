@@ -55,13 +55,13 @@ npm pack --dry-run               # посмотреть, что попадёт �
 
 - гейт Windows Desktop и пробу `GET`, отказы 405 / 403 / 501 / 400;
 - полезную нагрузку подтверждения и её проход через base64;
-- семь команд регистрации, записываемых перед первым уведомлением: три ключа протокола под `HKCU\Software\Classes\dsh-notify-me`, `DisplayName` и `IconUri` вместе с `CustomActivator` под `AppUserModelId\dsh-notify-me`, и пустая заглушка `CLSID\{…}` без `LocalServer32`; на Windows 10 их восемь (добавляется `LocalServer32` с указанием на `lib/win-toast-activator.ps1`);
-- флаги `comActivation` и `persist` в полезной нагрузке (безкнопочное уведомление при «никогда не закрывать» уходит со `scenario="reminder"`) и аннотации маршалинга `LPWStr` в обратном вызове активатора;
+- пять команд, выполняемых перед первым уведомлением: `reg delete HKCU\Software\Classes\dsh-notify-me /f` убирает прежний обработчик протокола вместе с заранее подложенным `notify-handler.vbs`, затем пишутся `DisplayName`, `IconUri` и `CustomActivator` под `AppUserModelId\dsh-notify-me` и `LocalServer32` с указанием на `lib/win-toast-activator.ps1`;
+- только флаг `persist` в полезной нагрузке (безкнопочное уведомление при «никогда не закрывать» уходит со `scenario="reminder"`) и аннотации маршалинга `LPWStr` в обратном вызове активатора;
 - однократное получение действий approve / reject / open, истечение токена и отзыв `{remove}`.
 
 Отсутствующий файл иконки не мешает регистрации: `IconUri` просто не пишется.
 
-Он гоняет `reg.exe` и `powershell.exe` через фейковый `spawn`, поэтому не требует настоящего хоста Windows Desktop и работает на любой платформе. Он же утверждает, что сгенерированный скрипт-обработчик — UTF-16LE с BOM, чистый ASCII, содержит выражение `ExpandEnvironmentStrings` и не зашивает путь профиля, а тело уведомления открывает только `dsh-notify-me://open` (никогда `dsh://open`); `dsh-notify-me://open` без сессии по-прежнему разбирается как простой запрос поднятия ([#40](https://github.com/chromoany/dsh-notify-me/issues/40)).
+Он гоняет `reg.exe` и `powershell.exe` через фейковый `spawn`, поэтому не требует настоящего хоста Windows Desktop и работает на любой платформе. Он же утверждает, что вспомогательный скрипт всегда выдаёт `activationType="background"` и не содержит ветки `comActivation`, а тело уведомления открывает только `dsh-notify-me://open` (никогда `dsh://open`); `dsh-notify-me://open` без сессии по-прежнему разбирается как простой запрос поднятия ([#40](https://github.com/chromoany/dsh-notify-me/issues/40)).
 
 Когда меняется `lib/focus-window.ps1` (только Windows), прогоните его и вручную:
 

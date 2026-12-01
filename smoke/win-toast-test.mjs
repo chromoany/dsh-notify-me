@@ -5,10 +5,9 @@
 // PowerShell helper cannot reasonably run in CI, so spawn/exec are injected:
 // what is pinned here is the route contract (405/403/501/400, GET actions,
 // POST send/remove), the decoded toast payload, the HKCU registrations (the
-// protocol handler, the plugin's own AUMID, the empty activator CLSID on
-// Windows 11 and its LocalServer32 on Windows 10), the encoding of the generated
-// VBS handler, and the token rules — single use, bound to one approval key,
-// expiring.
+// plugin's own AUMID, the activator CLSID and its LocalServer32, the stale
+// protocol handler being deleted), and the token rules — single use, bound to
+// one approval key, expiring.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -28,9 +27,10 @@ assert(win.AUMID === 'dsh-notify-me', "the toast posts under the plugin's own AU
 assert(win.AUMID !== 'electron.app.DeepSeek Harness', 'never under the DSH shell AUMID');
 assert(/^\{[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\}$/.test(win.ACTIVATOR_CLSID),
   'the activator stub is a full CLSID');
-// The toast body click must always come back through our protocol handler: the
-// helper's dsh://open launch is dead on Windows, and the page's host-route raise
-// is what brings a minimized or tray-hidden window back (issue #40).
+// The toast body click has to come back too: it carries dsh-notify-me://open,
+// which the same COM activator records — the helper's dsh://open launch is dead
+// on Windows, and the page's host-route raise is what brings a minimized or
+// tray-hidden window back (issue #40).
 const toastPs1 = fs.readFileSync(path.join(ROOT, 'lib', 'win-toast.ps1'), 'utf8');
 assert(!toastPs1.includes('launch="dsh://open"'), 'the toast body never launches dsh://open');
 assert(toastPs1.includes('launch="dsh-notify-me://open"'), 'the toast body launches our own protocol');
@@ -57,10 +57,12 @@ assert(toastPs1.includes('hint-buttonStyle="Critical"') && toastPs1.includes('hi
   'reject is critical and approve is success where button styles exist');
 assert(toastPs1.includes('useButtonStyle="true"') && toastPs1.includes('-ge 19041'),
   'button styles are gated to Windows 10 19041+');
-// Windows 10 has no protocol activation for unpackaged apps: there the buttons
-// and the body activate in the background, into the COM server the AUMID names.
-assert(toastPs1.includes('if ($payload.comActivation) { $activation = "background" }'),
-  'the helper switches the activation type for the Windows 10 COM route');
+// Every click is a background activation into the COM server the AUMID names.
+// The protocol dispatch the plugin used to ask for is not performed on every
+// build (issues #41, #74), so the helper never branches on the build number.
+assert(toastPs1.includes(`$activationAttribute = ' activationType="background"'`),
+  'the helper always activates in the background');
+assert(!toastPs1.includes('comActivation'), 'the helper is not told which Windows branch it runs on');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-notify-me-win-'));
 // mountWinToast derives its directories from %LOCALAPPDATA% on Windows; point
@@ -72,6 +74,11 @@ const scriptPath = path.join(tmp, 'win-toast.ps1');
 fs.writeFileSync(psPath, '');
 fs.writeFileSync(scriptPath, '');
 const actionsDir = path.join(tmp, 'dsh-notify-me', 'actions');
+// A profile upgraded from 1.28.5 still carries the protocol handler script; the
+// registration clears the key first and the file only after that.
+const legacyHandler = path.join(tmp, 'dsh-notify-me', 'notify-handler.vbs');
+fs.mkdirSync(path.dirname(legacyHandler), { recursive: true });
+fs.writeFileSync(legacyHandler, 'stale handler');
 
 const spawned = [];
 const execCalls = [];
@@ -196,40 +203,33 @@ try {
   assert(payload.approveToken === sentBody.token && payload.rejectToken.length === 32, 'both buttons carry tokens');
   assert(payload.approveText === '同意' && payload.rejectText === '拒绝', 'button labels reach the helper');
   assert(payload.sound === false, 'the sound flag is off unless the cue is system');
-  assert(payload.comActivation === false, 'Windows 11 keeps protocol activation, not COM');
+  assert(!('comActivation' in payload), 'the helper gets no activation-branch flag');
   assert(payload.persist === false, 'an approval is not a "never close" reminder');
 
-  assert(execCalls.length === 7, 'the first toast registers the protocol, the AUMID, the activator stub and the icon');
+  assert(execCalls.length === 5, 'the first toast clears the old handler, registers the AUMID, its activator and the icon');
   const regs = execCalls.map((c) => c.args.join(' '));
-  assert(execCalls[0].file === 'reg' && regs[0].includes('HKCU\\Software\\Classes\\dsh-notify-me'),
-    'the protocol is registered under HKCU\\Software\\Classes');
-  assert(regs[3].includes('HKCU\\Software\\Classes\\AppUserModelId\\test.aumid') && regs[3].includes('DisplayName'),
+  // Up to 1.28.5 a `dsh-notify-me://` handler answered the click. It is gone: a
+  // stale key pointing at a script nobody writes any more would raise a WSH
+  // error on the next click of an old toast, so the key is deleted and the
+  // script only after it.
+  assert(execCalls[0].file === 'reg' && regs[0] === 'delete HKCU\\Software\\Classes\\dsh-notify-me /f',
+    'the protocol handler registered by 1.28.5 is removed');
+  assert(!fs.existsSync(legacyHandler), 'the stale handler script goes once its key is gone');
+  assert(regs[1].includes('HKCU\\Software\\Classes\\AppUserModelId\\test.aumid') && regs[1].includes('DisplayName'),
     'the toast AUMID gets the display name the notification header shows');
-  assert(regs[4].includes('\\test.aumid') && regs[4].includes('CustomActivator') && regs[4].includes(win.ACTIVATOR_CLSID),
-    'the AUMID names the activator stub');
-  assert(regs[5] === 'add HKCU\\Software\\Classes\\CLSID\\' + win.ACTIVATOR_CLSID + ' /f',
-    'the activator CLSID is created empty: with no LocalServer32 Windows dispatches the protocol (issue #41)');
+  assert(regs[2].includes('\\test.aumid') && regs[2].includes('CustomActivator') && regs[2].includes(win.ACTIVATOR_CLSID),
+    'the AUMID names the activator');
   // Issue #66: the toast header icon is read from the AUMID's IconUri, and never
   // extracted from a program — without it every toast shows a blank app mark.
-  assert(regs[6].includes('IconUri') && regs[6].includes(path.join('assets', 'toast-icon.png')),
-    'the AUMID names the packaged bell as its IconUri, got ' + JSON.stringify(regs[6]));
-  assert(!regs.some((line) => line.includes('LocalServer32')), 'no COM server is installed');
-  const handlerVbs = path.join(tmp, 'dsh-notify-me', 'notify-handler.vbs');
-  assert(fs.existsSync(handlerVbs), 'the protocol handler script is written');
-  const vbsBytes = fs.readFileSync(handlerVbs);
-  assert(vbsBytes[0] === 0xff && vbsBytes[1] === 0xfe, 'the handler script carries a UTF-16LE BOM');
-  const vbsText = vbsBytes.subarray(2).toString('utf16le');
-  assert(/^[\x00-\x7f]*$/.test(vbsText), 'the handler script is pure ASCII, so a non-ASCII profile path cannot be garbled');
-  assert(vbsText.includes('sh.ExpandEnvironmentStrings("%LOCALAPPDATA%") & "\\dsh-notify-me\\actions"'),
-    'the actions directory is resolved from %LOCALAPPDATA% at click time');
-  assert(!vbsText.includes(tmp), 'no profile path is baked into the handler script');
-  // Issue #54: the handler used to end with `sh.Run "dsh://open"`. On a shell
-  // that has not claimed dsh:// Windows answers that launch with the "look for
-  // an app in the Store" dialog on every click, so the click now ends here and
-  // the page raises the window through the host route.
-  assert(!/sh\.Run/.test(vbsText), 'the handler records the click and launches nothing');
-  assert(!vbsText.includes('dsh://open'), 'no dsh:// launch is baked into the handler');
-  assert(vbsText.includes('out.Write url'), 'the handler still writes the clicked URL for the page');
+  assert(regs[3].includes('IconUri') && regs[3].includes(path.join('assets', 'toast-icon.png')),
+    'the AUMID names the packaged bell as its IconUri, got ' + JSON.stringify(regs[3]));
+  // Issues #41 and #74: behind a stub CLSID the click is left to a protocol
+  // dispatch the shell does not perform on every build. The real local server is
+  // what received the click on every build measured so far.
+  assert(regs[4].startsWith('add HKCU\\Software\\Classes\\CLSID\\' + win.ACTIVATOR_CLSID + '\\LocalServer32'),
+    'the activator CLSID gains a LocalServer32');
+  assert(regs[4].includes('win-toast-activator.ps1'), 'the local server is the activator script');
+  assert(regs[4].includes(actionsDir), 'the local server is pointed at the actions directory');
 
   // 3b. Approve click: single use, bound to the approval key.
   writeAction('a1.txt', 'dsh-notify-me://approve?token=' + sentBody.token);
@@ -310,15 +310,14 @@ try {
   assert(spawned.length === 1 && spawned[0].args.includes('-RemoveTag') && spawned[0].args.includes(sentBody.id),
     'the remove spawns -RemoveTag for the history tag');
   // 3h. A toast without buttons registers the app identity first too: its body
-  // click comes back through the same protocol, and Windows only dispatches it
-  // for an AUMID that does not answer to a COM activator.
+  // click comes back through the same activator, with the same registration.
   const plain = mount({}, { aumid: '' }); // '' falls back to the module default
   const plainSent = JSON.parse((await post(plain[0].handler, { title: 'DSH waiting for input', body: 'session: bash', tag: 'q-1' })).body);
   assert(plainSent.ok === true && plainSent.token === '', 'a toast without an approval key carries no token');
   const plainPayload = decodePayload(spawned[spawned.length - 1]);
   assert(plainPayload.approveToken === '' && plainPayload.persist === false,
     'a button-less toast posts no tokens and leaves the duration to the platform');
-  const plainRegs = execCalls.slice(-7).map((c) => c.args.join(' '));
+  const plainRegs = execCalls.slice(-5).map((c) => c.args.join(' '));
   assert(plainRegs.some((line) => line.includes('HKCU\\Software\\Classes\\AppUserModelId\\' + win.AUMID)),
     'without an injected AUMID the registration writes the plugin-owned one');
   assert(!plainRegs.some((line) => line.includes('electron.app')), 'the DSH shell AUMID is never registered here');
@@ -336,33 +335,12 @@ try {
   const lost = mount({}, { iconPath: path.join(tmp, 'gone.png') });
   const lostSent = JSON.parse((await post(lost[0].handler, { title: 'DSH needs you', body: 'session: bash', tag: 'q-3' })).body);
   assert(lostSent.ok === true, 'a missing icon asset still posts the toast');
-  assert(execCalls.slice(-6).every((c) => !c.args.join(' ').includes('IconUri')),
+  assert(execCalls.slice(-4).every((c) => !c.args.join(' ').includes('IconUri')),
     'a missing icon asset skips the IconUri value instead of failing the registration');
 
-  // 3i. Windows 10: it has no protocol activation for an unpackaged app, so the
-  // same route registers a real COM server as the AUMID's activator and the
-  // buttons activate in the background. Nothing is refused — the click comes back
-  // through INotificationActivationCallback instead of the protocol handler.
-  // Issue #58 got stuck here because its registration named an IID that exists on
-  // no machine; the interface itself is what the shell calls, not a missing stub.
-  const regsBeforeTen = execCalls.length;
-  const spawnedBeforeTen = spawned.length;
-  const tenRoutes = mount({}, { osBuild: 19045 });
-  assert(tenRoutes.length === 1, 'the route still answers on Windows 10');
-  const tenProbe = JSON.parse((await call(tenRoutes[0].handler, 'GET')).body);
-  assert(tenProbe.ok === true && tenProbe.enabled === true && tenProbe.reason === '',
-    'a Windows 10 helper reports enabled:true');
-  const tenPost = await post(tenRoutes[0].handler, { ...APPROVAL, tag: 'tag-10' });
-  assert(tenPost.status === 200 && JSON.parse(tenPost.body).ok === true, 'Windows 10 posts the toast');
-  assert(spawned.length === spawnedBeforeTen + 1, 'Windows 10 spawns the toast helper');
-  const tenPayload = decodePayload(spawned[spawned.length - 1]);
-  assert(tenPayload.comActivation === true, 'the helper is told the click comes back through COM');
-  const tenRegs = execCalls.slice(regsBeforeTen).map((c) => c.args.join(' '));
-  assert(tenRegs.length === 8, 'Windows 10 registers one more key: the local server');
-  assert(tenRegs[7].startsWith('add HKCU\\Software\\Classes\\CLSID\\' + win.ACTIVATOR_CLSID + '\\LocalServer32'),
-    'the activator CLSID gains a LocalServer32 on Windows 10');
-  assert(tenRegs[7].includes('win-toast-activator.ps1'), 'the local server is the activator script');
-  assert(tenRegs[7].includes(actionsDir), 'the local server is pointed at the actions directory');
+  // 3i. The activator that receives the clicks. Issue #58 got stuck here because
+  // its registration named an IID that exists on no machine; the interface
+  // itself is what the shell calls, not a missing stub.
   // The callback's strings are LPWStr on the wire. .NET marshals a bare string
   // as a BSTR by default, so without the annotation the shell's call arrives
   // with an empty appUserModelId and an empty invokedArgs: the click reaches the
@@ -410,11 +388,13 @@ try {
   const deniedBody = JSON.parse(denied.body);
   assert(denied.status === 200 && deniedBody.ok === true, 'a toast still posts when the registration is refused');
   assert(deniedBody.detail === 'activation-unavailable', 'the page is told the click path is missing');
-  assert(retryRegs.length === 1, 'the refused attempt stops at the first key');
+  // The stale-handler delete is best effort: it may fail on a profile that never
+  // had the key, and it must not be what aborts the registration.
+  assert(retryRegs.length === 2, 'the refused delete is ignored and the first add stops the attempt');
   assert(warnings.length === 1 && warnings[0].includes('registration failed') && warnings[0].includes('Access is denied'),
     'the host log names the refusal, got ' + JSON.stringify(warnings));
   const quiet = JSON.parse((await post(flaky[0].handler, { ...APPROVAL, tag: 'flaky-2' })).body);
-  assert(quiet.detail === 'activation-unavailable' && retryRegs.length === 1,
+  assert(quiet.detail === 'activation-unavailable' && retryRegs.length === 2,
     'a second toast inside the cooldown does not hammer reg.exe');
   regClock += 60000;
   regRefused = false;
@@ -435,4 +415,4 @@ try {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
-console.log('win toast route OK: desktop gate, 405/403/501/400, payload, HKCU protocol + app identity, COM activation on Windows 10, idle self-exit, tokens (single-use/TTL), remove');
+console.log('win toast route OK: desktop gate, 405/403/501/400, payload, HKCU app identity + COM activator on every build, stale protocol handler removed, idle self-exit, tokens (single-use/TTL), remove');

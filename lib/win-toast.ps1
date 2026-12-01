@@ -5,14 +5,14 @@
 #       -Base64 <base64 JSON payload> [-RemoveTag <history tag>]
 #
 # The toast is posted under dsh-notify-me's own AUMID: lib/win-toast.js
-# registers it (a DisplayName, an IconUri app logo and a CustomActivator) before
-# the first toast goes out. Borrowing the DSH shell's AUMID instead made Windows
-# route every activation to DSH's COM activator, which silently dropped it — the
-# buttons only dismissed the toast (issue #41). On Windows 11 the CustomActivator
-# names an empty CLSID and clicks come back through the dsh-notify-me:// handler
-# registered in HKCU; on Windows 10 it names a real COM server
-# (lib/win-toast-activator.ps1) and the buttons activate in the background
-# instead.
+# registers it (a DisplayName, an IconUri app logo, a CustomActivator and the
+# COM server that activator names) before the first toast goes out. Borrowing
+# the DSH shell's AUMID instead made Windows route every activation to DSH's
+# activator, which silently dropped it - the buttons only dismissed the toast
+# (issue #41). Every button and the body activate in the background into
+# lib/win-toast-activator.ps1: protocol activation is not dispatched reliably
+# for an unpackaged app (it was not on 19045 or 22631 - issues #41, #74), so the
+# plugin does not rely on it and does not guess from the build number.
 
 param(
     [Parameter(Mandatory = $true)][string]$Base64,
@@ -43,14 +43,12 @@ $body = XmlEscape $payload.body
 
 $visual = '<visual><binding template="ToastGeneric"><text>' + $title + '</text><text>' + $body + '</text></binding></visual>'
 
-# How a click comes back depends on the Windows branch (see lib/win-toast.js):
-# Windows 11 dispatches the protocol handler registered for dsh-notify-me://,
-# while Windows 10 has no protocol activation for an unpackaged app and hands the
-# click to the COM server named by the AUMID's CustomActivator instead. Buttons
-# reach that server as background activations.
-$activation = "protocol"
-if ($payload.comActivation) { $activation = "background" }
-$activationAttribute = ' activationType="' + $activation + '"'
+# Every click is a background activation: Windows hands it to the COM server the
+# AUMID's CustomActivator names (lib/win-toast-activator.ps1), buttons and body
+# alike. The XML's activationType is not consulted when that server is found,
+# and declaring "protocol" would leave the click to a dispatch the shell does not
+# always perform for an unpackaged app (issues #41, #74).
+$activationAttribute = ' activationType="background"'
 
 # Windows 10 19041+ can tint one button green ("Success") and another red
 # ("Critical"); older shells do not know the attribute, so those keep the plain
@@ -78,13 +76,12 @@ if ($payload.approveToken) {
     $actions += '</actions>'
 }
 
-# Body click: always go through our own protocol handler. The host records the
-# click for the page, which raises the window through the host route (the only
-# way that works on Windows) and switches to the session when there is one.
-# dsh://open used to be the launch target with no session; it never raised a
-# minimized or tray-hidden window (issue #40), and when the shell had not
-# registered it every click opened the Store dialog instead (issue #54), so the
-# handler now records the click and launches nothing.
+# Body click: the activator records the URI for the page, which raises the
+# window through the host route (the only way that works on Windows) and
+# switches to the session when there is one. dsh://open used to be the launch
+# target with no session; it never raised a minimized or tray-hidden window
+# (issue #40), and when the shell had not registered it every click opened the
+# Store dialog instead (issue #54), so the click is only recorded.
 if ($payload.session) {
     $launch = ' launch="dsh-notify-me://open?session=' + [Uri]::EscapeDataString($payload.session) + '"' + $activationAttribute
 } else {

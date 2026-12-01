@@ -79,7 +79,7 @@ dsh plugin --profile web add dsh-notify-me
 2. 打开 **设置 → 通知提醒**，确认出现该分区及底部插件版本号，保持「启用提醒」「提示音」开启。
 3. 点击设置页的「测试『回复完成』」按钮：应出现一条测试通知，并按当前音效设置播放声音。这个本地测试不会转发到外部通知端点，也不受「窗口在前台时也提醒」开关限制。
 
-Web 用户可再测审批按钮，通知上会带「同意 / 拒绝」。Windows 桌面端由宿主发原生 Toast，同样带按钮，左右顺序与 dsh 审批卡一致（拒绝在左、同意在右），build 19041 及以上的 Windows 还会给两个按钮上红 / 绿两色——Windows 11 走协议派发，Windows 10 由 Toast 挂的 COM 激活器接住点击（见[下文](#windows-桌面端怎么发带按钮的通知)）；macOS 桌面端只发普通通知（渠道差异见[提醒渠道](#提醒渠道)）。
+Web 用户可再测审批按钮，通知上会带「同意 / 拒绝」。Windows 桌面端由宿主发原生 Toast，同样带按钮，左右顺序与 dsh 审批卡一致（拒绝在左、同意在右），build 19041 及以上的 Windows 还会给两个按钮上红 / 绿两色——按钮与正文点击都由 Toast 挂的 COM 激活器接住（见[下文](#windows-桌面端怎么发带按钮的通知)）；macOS 桌面端只发普通通知（渠道差异见[提醒渠道](#提醒渠道)）。
 
 <details>
 <summary>控制台验证（可选）</summary>
@@ -129,7 +129,7 @@ dsh-notify-me 把「监督」和「守在屏幕前」解耦：只在真的出现
 
 - **启用提醒** 总开关：关闭后不弹通知、不响提示音，也不改标签页标题；
 - **提示音 / 音量**：开关直接切；音量滑块收在该行里，点一下标题（▸ 变成 ▾）展开。具体播什么由「高级设置 → 音效来源」决定；
-- **审批通知上直接裁决**（默认开）：审批带「同意 / 拒绝」，点一下即完成裁决，不用切回页面。Web 走带按钮的系统通知；Windows 桌面端由宿主发原生 Toast，按钮是真的原生按钮（Windows 11 走协议派发，Windows 10 走 COM 激活器），1.28.3 起与页内卡片同序（拒绝在左），build 19041 及以上再上红 / 绿两色；macOS 桌面端 `dsh-app://` 注册不了 Service Worker、原生助手也不带按钮，点通知回到对话里裁决。设置页「试一试」下面那行会如实说明当前环境能不能给按钮。
+- **审批通知上直接裁决**（默认开）：审批带「同意 / 拒绝」，点一下即完成裁决，不用切回页面。Web 走带按钮的系统通知；Windows 桌面端由宿主发原生 Toast，按钮是真的原生按钮（点击由 AUMID 挂的 COM 激活器接住），1.28.3 起与页内卡片同序（拒绝在左），build 19041 及以上再上红 / 绿两色；macOS 桌面端 `dsh-app://` 注册不了 Service Worker、原生助手也不带按钮，点通知回到对话里裁决。设置页「试一试」下面那行会如实说明当前环境能不能给按钮。
 
 ### 什么时候提醒
 
@@ -441,22 +441,22 @@ Windows 的激活顺序是实的：已经在前台就什么都不做（最常见
 
 ### Windows 桌面端怎么发带按钮的通知
 
-页面里的 `new Notification()` 在 Windows 桌面端不会被拒，但它带不了按钮：Electron 的渲染进程收到通知请求后只把 title / body / tag / icon / silent 抄给平台，`actions` 数组整个丢掉（`shell/browser/notifications/platform_notification_service.cc` 的 `DisplayNotification()`）；`dsh-app://` 页面又注册不了 Service Worker，而按钮通知只有 Service Worker 才画得出来。于是插件把审批提醒改由宿主发原生 Toast。Windows 11 与 Windows 10 走两条不同的激活路线：Windows 11 在 AUMID 不挂 COM 激活器时，系统仍会按 XML 派发协议点击；Windows 10 不派发，必须把 AUMID 指向一个真实的 COM 激活器、按钮用后台激活（[#58](https://github.com/chromoany/dsh-notify-me/issues/58)）。
+页面里的 `new Notification()` 在 Windows 桌面端不会被拒，但它带不了按钮：Electron 的渲染进程收到通知请求后只把 title / body / tag / icon / silent 抄给平台，`actions` 数组整个丢掉（`shell/browser/notifications/platform_notification_service.cc` 的 `DisplayNotification()`）；`dsh-app://` 页面又注册不了 Service Worker，而按钮通知只有 Service Worker 才画得出来。于是插件把审批提醒改由宿主发原生 Toast。Toast 的按钮与正文点击都由 AUMID 挂的 COM 激活器接住：按钮用 `activationType="background"`，点下去系统按需拉起注册在该 CLSID 下的激活器脚本，不依赖系统对未打包应用派发协议点击（[#58](https://github.com/chromoany/dsh-notify-me/issues/58)、[#74](https://github.com/chromoany/dsh-notify-me/issues/74)）。
 
 <details>
-<summary>展开路由、按钮裁决、注册表与 Windows 10 激活器</summary>
+<summary>展开路由、按钮裁决、注册表与 COM 激活器</summary>
 
 1.28.0 起这条路由不只发审批：不带按钮的「需要你」与「回复完成」也由宿主发。打包的 DSH 桌面壳没有注册自己的 AppUserModelID，页面 `new Notification()` 交出去的那些通知在 Windows 上好一点的被折叠、差一点连通知中心都不进（[#64](https://github.com/chromoany/dsh-notify-me/pull/64)）；宿主这条通道有自己的 AUMID，不受这个影响。原生 Toast 的图标不再由页面指定——通知平台认的是 AUMID 注册项里的 `IconUri`，所以插件随包发一张透明底的铃铛（`assets/toast-icon.png`），注册时写进当前用户级的那条键；页面通道的 `icon` 也改成同一个文件的宿主路由，不再是 DSH 的根 favicon。
 
-- **谁去弹**：宿主半（`lib/index.js`）注册 `POST /__dsh-notify-me/win-toast`，由它起一次 `powershell.exe` 跑 `lib/win-toast.ps1`，用 WinRT `ToastNotificationManager` 把通知发到插件自己的 AUMID `dsh-notify-me` 下，走同一套系统通知设置。**不能借 DSH 的 AUMID**：那个 AUMID 挂着 COM Toast 激活器，Windows 会把每次点击都交给 DSH 本体，Toast 上的协议按钮永远等不到派发（[#41](https://github.com/chromoany/dsh-notify-me/issues/41)，1.21.2 修）。
-- **按钮怎么裁决**：Toast 的两个按钮是 `activationType="protocol"`，分别指向 `dsh-notify-me://approve?token=…` / reject。点按钮后系统调起注册在这个协议下的处理器（一个只把点到的 URL 写进动作目录的 VBS，不启动任何程序——[#54](https://github.com/chromoany/dsh-notify-me/issues/54)），宿主在页面下一次探针时把动作交回页面；页面仍走审批面板里同一个 `decidePending()`——「同意」就是「允许一次」，不多放行任何东西。这条链路要求 Toast 挂在自己的 AUMID 下，否则点击会被别的应用的激活器截走。
+- **谁去弹**：宿主半（`lib/index.js`）注册 `POST /__dsh-notify-me/win-toast`，由它起一次 `powershell.exe` 跑 `lib/win-toast.ps1`，用 WinRT `ToastNotificationManager` 把通知发到插件自己的 AUMID `dsh-notify-me` 下，走同一套系统通知设置。**不能借 DSH 的 AUMID**：那个 AUMID 挂着 COM Toast 激活器，Windows 会把每次点击都交给 DSH 本体，Toast 上的按钮永远等不到派发（[#41](https://github.com/chromoany/dsh-notify-me/issues/41)，1.21.2 修）。
+- **按钮怎么裁决**：Toast 的两个按钮是 `activationType="background"`，分别带 `dsh-notify-me://approve?token=…` / reject 的参数。点按钮后系统把参数交给 AUMID 挂的 COM 激活器（见下条），激活器把 URL 写进动作目录，宿主在页面下一次探针时把动作交回页面；页面仍走审批面板里同一个 `decidePending()`——「同意」就是「允许一次」，不多放行任何东西。这条链路要求 Toast 挂在自己的 AUMID 下，否则点击会被别的应用的激活器截走。
 - **按钮的左右与颜色**：XML 里先声明「拒绝」、再声明「同意」，Windows 按声明顺序从左往右画，所以 Toast 上拒绝在左、同意在右，和页内审批卡一致——1.28.2 及以前先声明「同意」，最左边那个按钮成了「同意」，习惯卡片位置的人一点就放行（[#70](https://github.com/chromoany/dsh-notify-me/issues/70)）。1.28.3 起，build 19041 及以上的 Windows 还给 `<toast>` 加 `useButtonStyle="true"`、两个按钮分别带 `hint-buttonStyle="Critical"`（红）/ `"Success"`（绿）；更老的系统不认这些属性，保持无样式，Toast 照发。
 - **点正文也会抬窗**：正文点击统一走 `dsh-notify-me://open`（有会话时带 `?session=`，没有会话也保留为一次纯抬窗），不再把 `dsh://open` 当 Windows 抬窗手段——那条深链拉不起最小化窗口，更拉不起 `SW_HIDE` 到托盘的窗口。等待审批期间页面每 1.5 秒取一次动作，取到 `open` 先 POST 宿主 focus 路由抬窗、再切会话；不带按钮的提醒也按同样的间隔取，只是最多取 60 秒，点过正文就停（审批取到裁决为止，上限 180 秒）。托盘隐藏的窗口由 `focus-window.ps1` 先 `SW_SHOW` 再激活（[#40](https://github.com/chromoany/dsh-notify-me/issues/40)）。
-- **Windows 10 的点击走 COM 激活器**：AUMID 的 `CustomActivator` 指向 `{F0C6A9D2-4B7E-4D1A-9C53-8E2B6F7A0D41}`，这个 CLSID 的 `LocalServer32` 是 `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File lib/win-toast-activator.ps1 -ActionDir <动作目录>`，按钮改成 `activationType="background"`。点下去时系统按需拉起这个脚本（冷启动几十毫秒，不需要开机常驻，10 分钟没有新点击就自己退出），脚本用 `CoRegisterClassObject(REGCLS_MULTIPLEUSE)` 注册 `INotificationActivationCallback`（IID `53E31837-6600-4A81-9395-75CFFE746F94`，系统自带封送，不用自建 proxy/stub），把 `dsh-notify-me://<参数>` 写进同一个动作目录；之后的认领、token 校验与 `decidePending()` 跟 Windows 11 共用一套。回调的两个字符串必须按 `LPWStr` 封送——.NET 默认按 BSTR 解释，会让 `appUserModelId` 与 `invokedArgs` 都变成空串：点击明明到了服务器，审批参数却是空的，这是整条链路里最容易卡住的一步。
-- **中文用户名等非 ASCII profile**：处理器脚本按 UTF-16LE + BOM 写盘，动作目录在点击时才用 `sh.ExpandEnvironmentStrings("%LOCALAPPDATA%")` 解析——脚本正文因此全是 ASCII，不会再被 WSH 按系统 ANSI 代码页解码后把路径弄乱（此前每次点按钮都弹 `800A004C` 脚本错误，[#36](https://github.com/chromoany/dsh-notify-me/issues/36)），1.20.1 起修复。升级后重启桌面端即可，第一次发带按钮的 Toast 时会重写这份脚本，不用手动清旧文件。
-- **注册**：第一次发 Toast 前写 `HKCU\Software\Classes\AppUserModelId\dsh-notify-me`（`DisplayName` = 通知抬头，`IconUri` = 随包发的 `assets/toast-icon.png`，`CustomActivator` = 激活器 CLSID）。Windows 11 只建 CLSID 的空存根、不写 `LocalServer32`——未打包应用不实现 COM 激活器时，Windows 才会按 XML 把 `activationType="protocol"` 的点击派发出去；Windows 10 则把 `LocalServer32` 写成上面那条激活器命令行。两者都是当前用户级，不需要管理员权限。随后按 tag 记账到 `ToastNotificationManager.History`。token 单次、3 分钟有效；动作文件被取走后即删。注册失败不再永久作废：杀软拦 `reg.exe`、注册表被锁这类瞬时失败会记一行 warning（带上失败的子命令与 stderr 首行），5 分钟后随下一次 Toast 重试，成功才缓存；期间按钮与正文点击不生效，`debug().winNative.last` 显示 `ok:activation-unavailable`。
-- **为什么 Windows 10 要单独一条路**：Windows 10（build < 22000）缺 Windows 11 那条「没有 COM 激活器也照 XML 派发协议激活」的实现——修复只落在 18967 之后的预览分支，没进 19041 / 19045 的服务分支（[microsoft-ui-xaml#1939](https://github.com/microsoft/microsoft-ui-xaml/issues/1939)）。19045 上实测过：AUMID + 空存根 + 开始菜单快捷方式都补齐，点按钮、点正文仍然只把通知收掉（[#41](https://github.com/chromoany/dsh-notify-me/issues/41)）。1.21.3 到 1.25.0 索性在 build < 22000 上不发 Toast；现在改成装一个真实 COM 激活器，点下去就进 `INotificationActivationCallback`，不依赖系统对未打包应用的宽容。
-- **不弹的场合**：非 Windows 桌面宿主、`winToast.enabled: false`、`powershell.exe` 不存在、或 Windows 10 上激活器脚本缺失（`reason` 分别是 `disabled` / `helper-missing`），路由报 `enabled: false`（`501`），页面继续用自己那条不带按钮的通知，行为与改动前一致。
+- **点击怎么进插件**：AUMID 的 `CustomActivator` 指向 `{F0C6A9D2-4B7E-4D1A-9C53-8E2B6F7A0D41}`，这个 CLSID 的 `LocalServer32` 是 `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File lib/win-toast-activator.ps1 -ActionDir <动作目录>`。点下去时系统按需拉起这个脚本（冷启动几十毫秒，不需要开机常驻，10 分钟没有新点击就自己退出），脚本用 `CoRegisterClassObject(REGCLS_MULTIPLEUSE)` 注册 `INotificationActivationCallback`（IID `53E31837-6600-4A81-9395-75CFFE746F94`，系统自带封送，不用自建 proxy/stub），把 `dsh-notify-me://<参数>` 写进动作目录；之后的认领、token 校验与 `decidePending()` 与页面通道共用一套。回调的两个字符串必须按 `LPWStr` 封送——.NET 默认按 BSTR 解释，会让 `appUserModelId` 与 `invokedArgs` 都变成空串：点击明明到了服务器，审批参数却是空的，这是整条链路里最容易卡住的一步。
+- **中文用户名等非 ASCII profile**：动作目录由注册表里的 `LocalServer32` 命令行传入、由 PowerShell 按 Unicode 解释，激活器脚本正文全是 ASCII；此前那层按 UTF-16LE + BOM 写盘、靠 `ExpandEnvironmentStrings` 解析路径的 VBS 已随协议路线一起删掉，[#36](https://github.com/chromoany/dsh-notify-me/issues/36) 那类 `800A004C` 没有复发的入口。升级后第一次发 Toast 前会清掉旧协议键与该脚本，不用手动处理。
+- **注册**：第一次发 Toast 前写 `HKCU\Software\Classes\AppUserModelId\dsh-notify-me`（`DisplayName` = 通知抬头，`IconUri` = 随包发的 `assets/toast-icon.png`，`CustomActivator` = 激活器 CLSID），并把该 CLSID 的 `LocalServer32` 写成上面那条激活器命令行；同时 `reg delete HKCU\Software\Classes\dsh-notify-me /f` 清掉旧版注册的协议处理器，删键成功才删那份旧 VBS——注册表里不会留下指向已删文件的入口。都是当前用户级，不需要管理员权限。随后按 tag 记账到 `ToastNotificationManager.History`。token 单次、3 分钟有效；动作文件被取走后即删。注册失败不再永久作废：杀软拦 `reg.exe`、注册表被锁这类瞬时失败会记一行 warning（带上失败的子命令与 stderr 首行），5 分钟后随下一次 Toast 重试，成功才缓存；期间按钮与正文点击不生效，`debug().winNative.last` 显示 `ok:activation-unavailable`。
+- **为什么不再按 build 分流**：微软自己的回复承认，「未打包应用不实现 COM 激活器、系统也照 XML 派发协议激活」这条替代路线只修在 18967 之后的预览分支，没进 19041 / 19045 的服务分支（[microsoft-ui-xaml#1939](https://github.com/microsoft/microsoft-ui-xaml/issues/1939)）。实测也印证：19045 上 AUMID + 空存根 + 开始菜单快捷方式全补齐，点按钮、点正文仍然只把通知收掉（[#41](https://github.com/chromoany/dsh-notify-me/issues/41)）；22631 上同样（[#74](https://github.com/chromoany/dsh-notify-me/issues/74)）；只有 26200 会派发。而 COM 激活器在 19045、22631、26200 上都收到了点击。1.28.6 起只剩这一条：不猜 build 号，也不赌系统对未打包应用的宽容。
+- **不弹的场合**：非 Windows 桌面宿主、`winToast.enabled: false`、`powershell.exe` 不存在、或激活器脚本缺失（`reason` 分别是 `disabled` / `helper-missing`），路由报 `enabled: false`（`501`），页面继续用自己那条不带按钮的通知，行为与改动前一致。
 - **关掉它**：在 profile 的 patch 层给 `notify-me` 加 `winToast: { enabled: false }`，三种提醒都回到页面自己的通知（审批没有按钮）。
 - **自动消失与收起**：原生 Toast 归 `trackToast()` 记账，普通通知 5 秒（「总是关闭 / 从不关闭」照旧），带按钮的审批不挂计时器——它按 `scenario="reminder"` 发，等 `decidePending()` 结算、或在别的客户端（手机 DSH Go 走 Remote / Relay）被答掉时随这条等待一起收回、或回到页面（`keepOnReturn` 关闭时）由 `withdrawToasts()` 收起，Windows 不会几秒后把它折进操作中心。不带按钮的提醒用平台自己的短时长；「从不关闭」时也按 `reminder` 发、常驻到点掉或回到页面，跟页面通道的语义一致。
 
@@ -476,7 +476,7 @@ Windows 的激活顺序是实的：已经在前台就什么都不做（最常见
 **平台差异**
 
 - 快捷裁决按钮要 Service Worker：`http://127.0.0.1`、`https` 可用，`http://192.168.x.x` 这类局域网地址不行；**桌面端（`dsh-app://`）已实测无法注册 Service Worker**（宿主未开放 `allowServiceWorkers` 特权）。因此 Windows 桌面端的审批按钮改由宿主发原生 Toast（见 [Windows 桌面端怎么发带按钮的通知](#windows-桌面端怎么发带按钮的通知)），macOS 桌面端仍无按钮、点通知回对话裁决。宿主不渲染通知按钮时，`debug()` 的 `bridge` 字段会说明原因，其余功能不受影响。
-- **Windows 10 / 11 各走一条激活路线**：Windows 11 靠协议派发，Windows 10 靠 COM 激活器（见 [Windows 桌面端怎么发带按钮的通知](#windows-桌面端怎么发带按钮的通知)）。两者最终落到同一个动作目录、同一套 token 与 `decidePending()`，`debug()` 的 `winNative` 会说明当前走哪条。
+- **Windows 上只有一条激活路线**：不论 build 多少，按钮与正文点击都进 AUMID 挂的 COM 激活器，再落到同一个动作目录、同一套 token 与 `decidePending()`（见 [Windows 桌面端怎么发带按钮的通知](#windows-桌面端怎么发带按钮的通知)）。`debug()` 的 `winNative` 会说明这条通道当前可不可用。
 - Windows 的系统通知标签上限 64 字符，而 Chromium 交给平台的是 `n#<origin>#<tag>` 整串——桌面页面 `dsh-app://app` 一项就占去 16 个。插件按当前 `location.origin` 算剩余预算，超长时保留可读前缀、尾部换成短哈希，所以 `debug()` 里看到的标签可能被截短；平台仍然拒发时，原文记在 `debug().lastToastReject`，设置页的测试按钮也会如实报出来，不再「提示已发送但什么都没弹」。
 - 桌面端（Windows）点通知后窗口仍可能抬不起来：目标窗口属于更高完整性级别（提权 / UAC）、在另一个虚拟桌面、或前台被别的进程反复抢回去时，宿主脚本回 `FOCUSED=0`、路由回 `202`，对话照常切（详见[桌面端怎么抬窗的](#桌面端怎么抬窗的)）。`SW_HIDE` 到托盘的隐藏窗口 1.21.0 起先 `SW_SHOW` 再抬，不再属于这一条（[#40](https://github.com/chromoany/dsh-notify-me/issues/40)）。
 - 桌面端（macOS / Linux）点通知依赖 `dsh://open` 深链：系统未注册 `x-scheme-handler/dsh`、或壳没有 `second-instance` / `open-url` 处理时抬不起来；Linux 上已实测正常，macOS 未实测。
