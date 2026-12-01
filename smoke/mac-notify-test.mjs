@@ -109,7 +109,10 @@ try {
   assert(missing.length === 1 && missing[0].kind === 'exact' && missing[0].path === mac.MAC_NOTIFY_ROUTE,
     'exact route on the documented path');
   const probeMissing = await call(missing[0].handler, 'GET');
-  assert(JSON.parse(probeMissing.body).enabled === false, 'a missing helper reports enabled:false');
+  const missingBody = JSON.parse(probeMissing.body);
+  assert(missingBody.enabled === false, 'a missing helper reports enabled:false');
+  assert(missingBody.reason === 'helper-missing',
+    'a missing helper says why, got ' + JSON.stringify(missingBody));
   const refused = await call(missing[0].handler, 'POST', { 'x-dsh-notify-me-mac': 'notify' }, '{"title":"t"}');
   assert(refused.status === 501, 'POST without a helper is 501, got ' + refused.status);
 
@@ -164,6 +167,36 @@ try {
   assert(clicked.click && clicked.click.sessionId === 'sess-1', 'the pending click is delivered to the page');
   const after = JSON.parse((await call(handler, 'GET')).body);
   assert(after.click === null, 'the click is delivered once and not repeated');
+
+  // 5. The helper is a live fact, not a mount-time snapshot (issue #75): one
+  //    built while the host is already running has to be picked up by the next
+  //    probe, and its first sighting has to register the bundle with
+  //    LaunchServices — click-to-relaunch depends on that registration.
+  const late = path.join(tmp, 'Late Notify.app');
+  const lateBinary = path.join(late, 'Contents', 'MacOS', 'dsh-notify');
+  const lateRoutes = mount({ appPath: late });
+  const lateMissing = JSON.parse((await call(lateRoutes[0].handler, 'GET')).body);
+  assert(lateMissing.enabled === false && lateMissing.reason === 'helper-missing',
+    'a helper that is not built yet reports enabled:false, got ' + JSON.stringify(lateMissing));
+  const registeredBefore = execCalls.length;
+  fs.mkdirSync(path.dirname(lateBinary), { recursive: true });
+  fs.writeFileSync(lateBinary, '');
+  const lateReady = JSON.parse((await call(lateRoutes[0].handler, 'GET')).body);
+  assert(lateReady.enabled === true && !lateReady.reason,
+    'a helper built after mount is reported ready by the next probe, got ' + JSON.stringify(lateReady));
+  assert(execCalls.length === registeredBefore + 1 && execCalls[execCalls.length - 1].args[0] === '-f',
+    'the first sighting registers the bundle once, got ' + JSON.stringify(execCalls.slice(registeredBefore)));
+  await call(lateRoutes[0].handler, 'GET');
+  assert(execCalls.length === registeredBefore + 1, 'later probes do not register the same bundle again');
+
+  // 6. Disabled on purpose reads differently from not built: "run build.sh"
+  //    would be the wrong advice for a user who turned the channel off.
+  const off = mount({ appPath: bundle, enabled: false });
+  const offBody = JSON.parse((await call(off[0].handler, 'GET')).body);
+  assert(offBody.enabled === false && offBody.reason === 'disabled',
+    'macNotify.enabled:false reports reason=disabled, got ' + JSON.stringify(offBody));
+  const offPost = await call(off[0].handler, 'POST', { 'x-dsh-notify-me-mac': 'notify' }, '{"title":"t"}');
+  assert(offPost.status === 501, 'a disabled route refuses to post, got ' + offPost.status);
 } finally {
   Object.defineProperty(process, 'platform', realPlatform);
   if (realElectron === undefined) delete process.versions.electron;
@@ -171,4 +204,4 @@ try {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
-console.log('mac notify route OK: desktop gate, probe, 405/403/501/400, helper argv, id, remove, click hand-off');
+console.log('mac notify route OK: desktop gate, probe (incl. built-after-mount), 405/403/501/400, helper argv, id, remove, click hand-off');

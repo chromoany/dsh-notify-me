@@ -2151,6 +2151,75 @@ async function macNativeClickPoll() {
   console.log('macOS click poll OK: a frontmost click switches via the poll, then the poll stops');
 }
 
+// ── macOS helper diagnostics: an unbuilt helper is named, not reported sent ──
+// The second half of #75: the helper is usually compiled after DSH is already
+// running, so the host route has nothing to spawn. The page used to fall back
+// to new Notification() — which the macOS desktop shell drops without a word —
+// while the settings page still said "sent". The row and the test button now
+// name the real reason, and pressing the button re-probes, so a helper built
+// while the window is open is picked up without restarting DSH.
+async function macHelperDiagnostics() {
+  console.log('\n— macOS helper diagnostics: unbuilt helper is named, not reported sent —');
+  const MAC_ROUTE = '/__dsh-notify-me/mac-notify';
+  const state = { gets: 0, posts: 0, enabled: false, reason: 'helper-missing' };
+  const reply = (status, body) => Promise.resolve({
+    ok: status >= 200 && status < 300,
+    status,
+    json: () => Promise.resolve(body),
+  });
+  const stub = (url, opts) => {
+    const method = (opts && opts.method) || 'GET';
+    if (String(url).indexOf(MAC_ROUTE) === -1) return reply(404, {});
+    if (method === 'GET') {
+      state.gets += 1;
+      return reply(200, { ok: true, enabled: state.enabled, reason: state.reason, click: null });
+    }
+    state.posts += 1;
+    return reply(200, { ok: true, detail: 'OK' });
+  };
+  const boot = settingsBoot(null, null, {
+    withNotification: true,
+    advanced: true,
+    fetch: stub,
+    seed(sandbox) {
+      sandbox.location = { origin: 'dsh-app://app', protocol: 'dsh-app:' };
+      sandbox.navigator = { ...(sandbox.navigator || {}), userAgent: MAC_UA };
+    },
+  });
+  await sleep(40); // the settings page probes once on mount
+  const text = boot.renderNow();
+  assert(text.indexOf('macOS 通知助手') !== -1, 'the helper row renders on the desktop, got ' + text);
+  assert(text.indexOf('未编译（bash macos/build.sh）') !== -1,
+    'the row says the helper is not built, got ' + text);
+  assert(boot.debugNow().macNativeLast === null, 'a missing helper has no last run to show');
+
+  const button = boot.find((n) => n.props && typeof n.props.onClick === 'function'
+    && Array.isArray(n.children) && n.children[0] === '测试「需要你」');
+  assert(button, 'the test button renders');
+  const getsBefore = state.gets;
+  button.props.onClick();
+  await sleep(40);
+  assert(state.gets > getsBefore, 'pressing the button re-probes the host, got ' + state.gets);
+  const refused = boot.renderNow();
+  assert(refused.indexOf('没找到 macOS 助手') !== -1,
+    'the button names the missing helper instead of a generic failure, got ' + refused);
+  assert(refused.indexOf('已发送测试提醒') === -1, 'no "sent" verdict survives a missing helper');
+
+  // Once the helper exists the same button posts for real: the message is not
+  // sticky after a rebuild.
+  state.enabled = true;
+  state.reason = null;
+  button.props.onClick();
+  await sleep(40);
+  assert(state.posts === 1, 'the rebuilt helper gets the test toast, got ' + state.posts);
+  const sent = boot.renderNow();
+  assert(sent.indexOf('已发送测试提醒') !== -1, 'a reachable helper reports the test as sent, got ' + sent);
+  assert(sent.indexOf('已就绪') !== -1, 'the row flips to ready after the rebuild, got ' + sent);
+  boot.cleanup();
+
+  console.log('macOS helper diagnostics OK: missing helper named in the row and the button, ready after rebuild');
+}
+
 // ── Windows native approval toast: a body click raises the window ───────────
 // The body click is recorded by the HKCU protocol handler, which then launches
 // dsh://open; that launch cannot raise a minimized or tray-hidden window on
@@ -5539,6 +5608,7 @@ function languageModes() {
   await quickActionsHost();
   await desktopRaiseChannel();
   await macNativeClickPoll();
+await macHelperDiagnostics();
   await winNativeToastClick();
   await winNativeButtonless();
   await winNativeSettledElsewhere();

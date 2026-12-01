@@ -427,12 +427,14 @@ Windows 的啟用順序是實的：已經在前台就什麼都不做（最常見
 <details>
 <summary>展開一次性準備、點擊回跳、標題拆分與拒絕規則</summary>
 
-- **一次性準備**：`bash macos/build.sh` 編譯出 `macos/DSH Notify.app`（需要 Xcode Command Line Tools，幾秒鐘）。產物在 `.gitignore` 裡，不進倉庫也不進 npm 包。首次彈通知時在「系統設定 → 通知 → DSH Notify」裡允許。
+- **一次性準備**：`bash macos/build.sh` 編譯出 `macos/DSH Notify.app`（需要 Xcode Command Line Tools，幾秒鐘）。產物在 `.gitignore` 裡，不進倉庫也不進 npm 包。首次彈通知時系統會問一次，去「系統設定 → 通知 → DSH Notify」裡允許；點成「不允許」不會有第二次彈窗，只能回那裡手動打開。編譯晚於 DSH 啟動也不要緊：宿主每次探測都會重新看一眼助手，第一次發現它時還會補一次 LaunchServices 註冊（點了通知要回到對話，靠的就是這條註冊），不用重啟宿主。
 - **走哪條路是自動的**：宿主只在「macOS + 桌面殼（Electron 二進位檔）+ 助手已編譯」三個條件都滿足時註冊這條路由；任一不滿足，`GET` 探測報 `enabled: false`，頁面繼續用自己原來的通知，行為與改動前一致。`dsh web`（瀏覽器）永遠走不到這條路由。
 - **點通知回到對應對話**：小助手把對話 id 寫進臨時目錄的 `dsh-notify-me-click.json` 並開啟 `dsh://open` 抬窗；頁面重新獲得焦點時 `GET` 一次取走這個 id、切到對應對話，取走後即清掉，不會重複跳轉。DSH 本來就處於前台時 `dsh://open` 不產生新的啟用，頁面收不到 `focus`，所以通知掛出後、頁面在前台時還會每秒探測一次宿主（最多 120 秒），點選後 1 秒內完成切換，讀到點選即停；視窗不在前台時不輪詢。`autoFocus` 關掉時只抬窗不切對話。
 - **提示音**：設定裡選「系統通知音」時交給 macOS，其餘音效模式仍由頁面自己合成，不會兩聲疊在一起。
+- **設定頁能看出助手在不在**：「執行環境與診斷」裡有一行「macOS 通知助手」，寫「已就緒」時還帶上助手最近一次的返回（`OK` 或 `ERROR=…`，夠判斷是發不出去還是被系統收掉了），寫「未編譯（bash macos/build.sh）」時說明桌面端這會兒一則都彈不出來。助手缺席時點「試一試」會直接說找不到助手，不再報「已傳送」。編譯好後不必重啟 DSH：回設定頁點一次，宿主會重新探測。
 - **標題、副標題、正文三段都用上**：通知正文的第一行是對話名，「回覆完成」這類沒有摘要的提醒以前正文就只剩這一行，讀起來像只告訴你「Main」。現在對話名放副標題（`--subtitle`，畫在標題和正文之間），正文放回復摘要：沒有摘要的提醒由主機的 `ctx.sessionQuery` 讀回對話日誌，取最後一條 assistant 訊息的開頭（80 字元，壓成一行）。讀不到就留空，提醒照發。帶摘要的提醒把對話名升為副標題、摘要留在正文。核准提醒本來是一行「對話名 + 內容」，原樣不動——拆開只會把內容弄丟。拆分放在 `lib/mac-notify.js`（`splitNotificationBody()`），摘要在同一處（`lastReplySnippet()`），小助手只負責畫，因此這兩條邏輯在任何平臺都能測。
 - **通知上仍然沒有「同意 / 拒絕」按鈕**：macOS 的通知動作要求註冊通知類別，助手不碰核准狀態，裁決仍在對話裡做。
+- **「鏡像或共享螢幕」時系統會整體靜音通知**：「系統設定 → 通知 → 通知中心 → 當鏡像或共享螢幕時」有一個總開關，預設不是「允許通知」。它一掐住，通知其實已經送出、`usernoted` 日誌裡也能看到橫幅投遞記錄，真正攔下的是 `donotdisturbd`（判成 `suppressed`，原因 `display shared`），螢幕上一則都不出現——外掛這一側完全看不出來，觀感就是「外掛壞了」。觸發它的不只是開會共享螢幕：DisplayLink 驅動接外接螢幕時一直在抓屏也算（兩台螢幕同時在線時幾乎每則都被掐），Sidecar、KVM 切屏、虛擬顯示器、錄屏同理。改成「允許通知」即可，外掛不碰這個設定。
 - **關掉它**：在 profile 的 patch 層給 `notify-me` 加 `macNotify: { enabled: false }`；或刪掉 `macos/DSH Notify.app`，路由會退回 `enabled: false`。
 
 與抬窗路由一樣，這條路由只開一個 exact 路徑，其餘一律拒：非 GET / POST 回 `405`（含從不回 CORS 頭的預檢 `OPTIONS`），非 loopback 或未放行的 `Host` / `Origin` 回 `403`，POST 缺 `x-dsh-notify-me-mac: notify` 頭回 `403`，助手不存在回 `501`，請求體不是合法通知回 `400`。回應裡不含系統資訊，只回報助手的退出狀態。
@@ -480,7 +482,7 @@ Windows 的啟用順序是實的：已經在前台就什麼都不做（最常見
 - Windows 的系統通知標籤上限 64 字元，而 Chromium 交給平臺的是 `n#<origin>#<tag>` 整串——桌面頁面 `dsh-app://app` 一項就佔去 16 個。插件按目前 `location.origin` 算剩餘預算，超長時保留可讀字首、尾部換成短雜湊，所以 `debug()` 裡看到的標籤可能被截短；平臺仍然拒發時，原文記在 `debug().lastToastReject`，設定頁的測試按鈕也會如實報出來，不再「提示已傳送但什麼都沒彈」。
 - 桌面端（Windows）點通知後視窗仍可能抬不起來：目標視窗屬於更高完整性級別（提權 / UAC）、在另一個虛擬桌面、或前台被別的行程反覆搶回去時，宿主腳本回 `FOCUSED=0`、路由回 `202`，對話照常切（詳見[桌面端怎麼抬窗的](#桌面端怎麼抬窗的)）。`SW_HIDE` 到系統匣的隱藏視窗 1.21.0 起先 `SW_SHOW` 再抬，不再屬於這一條（[#40](https://github.com/chromoany/dsh-notify-me/issues/40)）。
 - 桌面端（macOS / Linux）點通知依賴 `dsh://open` 深鏈：系統未註冊 `x-scheme-handler/dsh`、或外殼沒有 `second-instance` / `open-url` 處理時抬不起來；Linux 上已實測正常，macOS 未實測。
-- macOS 桌面端：頁面自帶的 `new Notification()` 進不了通知中心（`Notification.permission` 報 `granted` 卻什麼也不彈），所以插件改由宿主拉起助手發通知，需要先 `bash macos/build.sh`（見 [macOS 桌面端怎麼發系統通知](#macos-桌面端怎麼發系統通知)）。助手未編譯時退回原行為，即桌面端彈不出系統通知。核准按鈕在 macOS 桌面宿主上仍然不渲染；Windows 桌面端改由宿主發原生 Toast，按鈕可用（見 [Windows 桌面端怎麼發出帶按鈕的通知](#windows-桌面端怎麼發出帶按鈕的通知)）。
+- macOS 桌面端：頁面自帶的 `new Notification()` 進不了通知中心（`Notification.permission` 報 `granted` 卻什麼也不彈），所以插件改由宿主拉起助手發通知，需要先 `bash macos/build.sh`（見 [macOS 桌面端怎麼發系統通知](#macos-桌面端怎麼發系統通知)）。助手未編譯時退回原行為，即桌面端彈不出系統通知；設定頁會寫明「未編譯」，測試按鈕也照實說，不會報「已傳送」。系統級的「當鏡像或共享螢幕時」開關會靜音全部通知（DisplayLink / Sidecar / KVM / 虛擬顯示器 / 錄屏 / 會議共享螢幕都會觸發），插件感知不到，見同一條目。核准按鈕在 macOS 桌面宿主上仍然不渲染；Windows 桌面端改由宿主發原生 Toast，按鈕可用（見 [Windows 桌面端怎麼發出帶按鈕的通知](#windows-桌面端怎麼發出帶按鈕的通知)）。
 - Android Chrome 只允許安全上下文註冊 Service Worker（`https` 或 `http://localhost`）；用 `http://192.168.x.x` 開啟時通知發不出，只剩提示音與標題標記，`debug().bridge` / `debug().lastToastReject` 會寫明原因。關掉快速裁決不影響這條退路——普通通知與核准通知都會自己註冊那個 Service Worker。
 - 「繁體中文」與「Русский」這兩檔都是插件自帶的（宿主語言包只有簡體中文與 English）：各自只管本插件的通知文字、標題標記與設定介面，宿主其餘介面仍按宿主自己的語言顯示。`auto` 下 `zh-TW` / `zh-HK` / `zh-MO` / `zh-Hant` 這類標籤都按繁體處理，`ru` 按俄語處理。
 
