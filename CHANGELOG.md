@@ -2,6 +2,28 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.7] — 2026-12-01
+
+macOS 桌面端两个「看起来像插件坏了」的坑（[#75](https://github.com/chromoany/dsh-notify-me/issues/75)，报告 [lhy1111](https://github.com/lhy1111)）：助手晚于 DSH 编译时永远认不出来，以及系统在「镜像或共享屏幕」时把通知整体静音、插件侧完全看不见。后者是系统行为，不是插件缺陷，只能写进文档。
+
+### 修复
+
+- **助手在 DSH 启动之后才编译好，就再也认不出来**（[#75](https://github.com/chromoany/dsh-notify-me/issues/75)）：`lib/mac-notify.js` 把「助手是否可用」算成挂载时的一次性常量（`existsSync(binaryOf(appPath))`），之后 `GET` 恒回 `enabled: false`、`POST` 恒 `501`，助手后来编译好了也不会恢复，只能重启宿主。现在改成惰性复查的 `helperState()`，每次请求都重新看盘；第一次发现助手时还会补一次 `lsregister -f`——宿主直接 spawn 助手、不经 LaunchServices，缺这条注册时 `requestAuthorization` 直接回 `ERROR=not-authorized`，系统连授权窗都不弹。探测结果同时带上 `reason`（`helper-missing` / `disabled`），页面据此区分「没编译」与「主动关掉」。
+- **助手缺席时「试一试」仍报「已发送」**：`canToast()` 在 `macNative.enabled` 为假时会回落到 `Notification.permission`，而 macOS 桌面壳里它恒为 `granted`，于是页面的 `new Notification()` 交出去就没了、设置页却显示发送成功。现在 `runTest()` 遇到 `reason === "helper-missing"` 直接说「没找到 macOS 助手」；点测试前还会重新探测一次，助手在这期间编译好就能立刻用上。
+
+### 变更
+
+- 设置页「运行环境与诊断」新增一行「macOS 通知助手」：已就绪时带上助手最近一次的返回（`OK` / `ERROR=…`，此前只藏在 `debug().macNativeLast` 里），未编译、已关闭、探测失败各有对应文案。
+
+### 测试
+
+- `smoke/mac-notify-test.mjs`：新增「挂载后才编译」用例——先报 `helper-missing`，写入二进制后下一次 `GET` 转 `enabled: true`，且 `lsregister -f` 恰好补一次、之后不再重复；新增 `macNotify.enabled: false` 用例，`GET` 报 `disabled`、`POST` 501。
+- `smoke/smoke-test.cjs`：新增 `macHelperDiagnostics()`，在 macOS 桌面环境下渲染设置页，断言诊断行写「未编译」、点「试一试」会说没找到助手而不是「已发送」；助手出现后同一个按钮能正常发出，诊断行转为「已就绪」。
+
+### 文档
+
+- 四份 README 的 macOS 章节补上「当镜像或共享屏幕时」这条系统设置（DisplayLink / Sidecar / KVM / 虚拟显示器 / 录屏 / 会议共享屏幕都会触发，`donotdisturbd` 判 `display shared`，插件侧无感），以及首次授权弹窗只出现一次、编译晚于启动不必重启宿主、新的诊断行。
+
 ## [1.28.6] — 2026-12-01
 
 Windows 上不再按 build 号分流激活路线：按钮与正文点击一律进 AUMID 挂的 COM 激活器（[#74](https://github.com/chromoany/dsh-notify-me/issues/74)，报告 [baolang00](https://github.com/baolang00)）。Windows 11 23H2（22631）的实测证实 `activationType="protocol"` 的点击根本不会被派发——与 19045 上的 [#41](https://github.com/chromoany/dsh-notify-me/issues/41) 是同一种失败，而 COM 激活器在 19045、22631、26200 上都收到了点击。
