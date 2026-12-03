@@ -655,6 +655,9 @@ npm pack --dry-run               # посмотреть, что попадёт �
 <a href="https://github.com/abworks-dev"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/abworks-dev.png" width="40" height="40" alt="@abworks-dev" title="abworks-dev"></a>
 <a href="https://github.com/baolang00"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/baolang00.png" width="40" height="40" alt="@baolang00" title="baolang00"></a>
 <a href="https://github.com/lhy1111"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/lhy1111.png" width="40" height="40" alt="@lhy1111" title="lhy1111"></a>
+<a href="https://github.com/msTemp001"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/msTemp001.png" width="40" height="40" alt="@msTemp001" title="msTemp001"></a>
+<a href="https://github.com/dawn2766"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/dawn2766.png" width="40" height="40" alt="@dawn2766" title="dawn2766"></a>
+<a href="https://github.com/wpz1212ccl"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/wpz1212ccl.png" width="40" height="40" alt="@wpz1212ccl" title="wpz1212ccl"></a>
 
 <details>
 <summary>Показать</summary>
@@ -708,6 +711,9 @@ npm pack --dry-run               # посмотреть, что попадёт �
 | [@abworks-dev](https://github.com/abworks-dev) | [#73](https://github.com/chromoany/dsh-notify-me/issues/73): в установке по умолчанию проба `host-bridge` каждые 60 секунд оставляла 404 в DevTools; предложение отвечать пустым 204, пока мост закрыт (исправлено в 1.28.5) |
 | [@baolang00](https://github.com/baolang00) | [#74](https://github.com/chromoany/dsh-notify-me/issues/74): клики по кнопкам в уведомлении об одобрении не работают на Windows 11 23H2 (22631); журнал событий, каталог действий и замеры «до/после» указали на само разделение по номеру сборки (исправлено в 1.28.6) |
 | [@lhy1111](https://github.com/lhy1111) | [#75](https://github.com/chromoany/dsh-notify-me/issues/75): диагностика полного глушения уведомлений, пока macOS зеркалит или делится экраном — `usernoted` фиксирует доставку, `donotdisturbd` подавляет её с причиной `display shared`, со сравнением 356 против 91; и указание на помощника, собранного после запуска хоста: его никто не узнавал, а `lsregister` ни разу не запускался (исправлено в 1.28.7) |
+| [@msTemp001](https://github.com/msTemp001) | [#76](https://github.com/chromoany/dsh-notify-me/issues/76): сообщил о видимом окне PowerShell, которое оставалось после каждого уведомления с кнопками при Windows Terminal как терминале по умолчанию в Win11, и привёл контрольное сравнение на двух машинах (ненулевой `MainWindowHandle` под WT, нулевой под conhost), указав на `-WindowStyle Hidden`, который не достаёт до делегирования в Terminal; также измерил, что `conhost --headless` проглатывает stdout/stderr и годится только для процессов без вывода (не выпущено) |
+| [@dawn2766](https://github.com/dawn2766) | [#77](https://github.com/chromoany/dsh-notify-me/issues/77): сообщил о консольном окне и медленном переходе при клике по уведомлению, а также о точке регрессии «неделю назад этого не было», ведущей к пути COM-активатора из 1.28.6 (не выпущено) |
+| [@wpz1212ccl](https://github.com/wpz1212ccl) | [#78](https://github.com/chromoany/dsh-notify-me/pull/78): измерил активатор на реальном пути клика (1247–1469 мс холодного старта, 19 мс после прогрева) и предложил прогревать тот же сервер CLSID с `windowsHide` до отправки уведомления, с патчем; репозиторий сделал свой вариант (`conhost --headless` плюс нативный helper) и не стал объединять PR (не выпущено) |
 
 </details>
 

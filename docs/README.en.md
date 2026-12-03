@@ -563,6 +563,9 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 <a href="https://github.com/abworks-dev"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/abworks-dev.png" width="40" height="40" alt="@abworks-dev" title="abworks-dev"></a>
 <a href="https://github.com/baolang00"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/baolang00.png" width="40" height="40" alt="@baolang00" title="baolang00"></a>
 <a href="https://github.com/lhy1111"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/lhy1111.png" width="40" height="40" alt="@lhy1111" title="lhy1111"></a>
+<a href="https://github.com/msTemp001"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/msTemp001.png" width="40" height="40" alt="@msTemp001" title="msTemp001"></a>
+<a href="https://github.com/dawn2766"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/dawn2766.png" width="40" height="40" alt="@dawn2766" title="dawn2766"></a>
+<a href="https://github.com/wpz1212ccl"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/wpz1212ccl.png" width="40" height="40" alt="@wpz1212ccl" title="wpz1212ccl"></a>
 
 <details>
 <summary>Show</summary>
@@ -616,6 +619,9 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 | [@abworks-dev](https://github.com/abworks-dev) | [#73](https://github.com/chromoany/dsh-notify-me/issues/73): the default install's `host-bridge` probe putting a 404 in DevTools every 60 seconds, and the proposal to answer a bodyless 204 while the bridge is closed (fixed in 1.28.5) |
 | [@baolang00](https://github.com/baolang00) | [#74](https://github.com/chromoany/dsh-notify-me/issues/74): approval-toast button clicks doing nothing on Windows 11 23H2 (22631), with event-log, action-directory and before/after evidence that pointed at the build split itself (fixed in 1.28.6) |
 | [@lhy1111](https://github.com/lhy1111) | [#75](https://github.com/chromoany/dsh-notify-me/issues/75): diagnosis of every notification being silenced while macOS mirrors or shares the display — `usernoted` logs the delivery, `donotdisturbd` suppresses it with reason `display shared`, with a 356-vs-91 before/after count; plus the finding that a helper built after the host started was never recognized and `lsregister` never ran (fixed in 1.28.7) |
+| [@msTemp001](https://github.com/msTemp001) | [#76](https://github.com/chromoany/dsh-notify-me/issues/76): reported the visible PowerShell window every button toast left behind when Windows Terminal is the default terminal on Win11, with a two-machine control comparison (non-zero `MainWindowHandle` under WT, zero under conhost) that pinned the root cause on `-WindowStyle Hidden` never reaching the Terminal delegation; also measured that `conhost --headless` swallows stdout/stderr, so it only fits processes that write no stdio (unreleased) |
+| [@dawn2766](https://github.com/dawn2766) | [#77](https://github.com/chromoany/dsh-notify-me/issues/77): reported the console window and the slow jump when clicking a notification, plus the "a week ago this did not happen" regression point that led back to the COM activator path added in 1.28.6 (unreleased) |
+| [@wpz1212ccl](https://github.com/wpz1212ccl) | [#78](https://github.com/chromoany/dsh-notify-me/pull/78): measured the activator along the real click path (1247–1469 ms cold, 19 ms warm) and proposed warming the same CLSID server with `windowsHide` before posting a toast, with a patch; this repo built its own version (`conhost --headless` plus a native raise helper) and did not merge it (unreleased) |
 
 </details>
 

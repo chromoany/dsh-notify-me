@@ -563,6 +563,9 @@ npm pack --dry-run               # 預覽釋出包
 <a href="https://github.com/abworks-dev"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/abworks-dev.png" width="40" height="40" alt="@abworks-dev" title="abworks-dev"></a>
 <a href="https://github.com/baolang00"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/baolang00.png" width="40" height="40" alt="@baolang00" title="baolang00"></a>
 <a href="https://github.com/lhy1111"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/lhy1111.png" width="40" height="40" alt="@lhy1111" title="lhy1111"></a>
+<a href="https://github.com/msTemp001"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/msTemp001.png" width="40" height="40" alt="@msTemp001" title="msTemp001"></a>
+<a href="https://github.com/dawn2766"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/dawn2766.png" width="40" height="40" alt="@dawn2766" title="dawn2766"></a>
+<a href="https://github.com/wpz1212ccl"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/wpz1212ccl.png" width="40" height="40" alt="@wpz1212ccl" title="wpz1212ccl"></a>
 
 <details>
 <summary>展開</summary>
@@ -616,6 +619,9 @@ npm pack --dry-run               # 預覽釋出包
 | [@abworks-dev](https://github.com/abworks-dev) | [#73](https://github.com/chromoany/dsh-notify-me/issues/73)：預設安裝下頁面每 60 秒一次的 `host-bridge` 探測在 DevTools 裡刷出一條 404 的報障，提議關閉時回無正文 204（1.28.5 修復） |
 | [@baolang00](https://github.com/baolang00) | [#74](https://github.com/chromoany/dsh-notify-me/issues/74)：Windows 11 23H2（22631）上核准 Toast 按鈕點選無效的報障，附事件日誌、動作目錄與改動前後的對照實測，定位到 build 分流本身（1.28.6 修復） |
 | [@lhy1111](https://github.com/lhy1111) | [#75](https://github.com/chromoany/dsh-notify-me/issues/75)：macOS「鏡像或共享螢幕」下通知被系統整體靜音的診斷——`usernoted` 有投遞記錄、`donotdisturbd` 判 `suppressed` 且原因 `display shared`，附 356 則與 91 則的前後對照；以及小幫手編譯晚於宿主啟動時永遠認不出、`lsregister` 從未執行的定位（1.28.7 修復） |
+| [@msTemp001](https://github.com/msTemp001) | [#76](https://github.com/chromoany/dsh-notify-me/issues/76)：Win11 預設終端為 Windows Terminal 時，每次帶按鈕的通知都留下一個可見 PowerShell 視窗的報障，兩台機器上的對照實測（WT 下 `MainWindowHandle` 非 0、conhost 下為 0），把根因指到 `-WindowStyle Hidden` 搆不到 Terminal 委派；並實測 `conhost --headless` 會吞掉 stdout/stderr，只能用在不出 stdio 的程式上（未發布） |
+| [@dawn2766](https://github.com/dawn2766) | [#77](https://github.com/chromoany/dsh-notify-me/issues/77)：點通知彈命令列視窗、跳轉過慢的報障與「一週前還沒有」的回歸時間點，指向 1.28.6 引入的 COM 啟用器路徑（未發布） |
+| [@wpz1212ccl](https://github.com/wpz1212ccl) | [#78](https://github.com/chromoany/dsh-notify-me/pull/78)：按真實點擊路徑測出啟用器冷啟動 1247–1469 ms、預熱命中 19 ms 的對照，提出「發 Toast 前用 `windowsHide` 預熱同一 CLSID 伺服器」並給出補丁；本倉庫據此自研（`conhost --headless` 加原生抬窗 helper），未合併（未發布） |
 
 </details>
 
