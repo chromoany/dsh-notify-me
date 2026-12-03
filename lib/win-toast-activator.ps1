@@ -36,8 +36,10 @@
 $ErrorActionPreference = "Stop"
 
 $actionDir = ""
+$parentPid = 0
 for ($i = 0; $i -lt $args.Length - 1; $i++) {
     if ($args[$i] -eq "-ActionDir") { $actionDir = $args[$i + 1] }
+    if ($args[$i] -eq "-ParentPid") { [void][int]::TryParse($args[$i + 1], [ref]$parentPid) }
 }
 if ($actionDir -eq "") { exit 2 }
 
@@ -162,6 +164,32 @@ namespace DshNotifyMe
         static uint MainThreadId;
         static bool Stopping;
 
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern IntPtr OpenProcess(uint access, bool inherit, uint processId);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool CloseHandle(IntPtr handle);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern uint WaitForSingleObject(IntPtr handle, uint ms);
+
+        const uint SYNCHRONIZE = 0x00100000;
+        const uint INFINITE = 0xFFFFFFFF;
+
+        public static void WatchParent(uint pid)
+        {
+            if (pid == 0) return;
+            IntPtr handle = OpenProcess(SYNCHRONIZE, false, pid);
+            if (handle == IntPtr.Zero) {
+                Quit(null);
+                return;
+            }
+            Thread watcher = new Thread(delegate() {
+                WaitForSingleObject(handle, INFINITE);
+                Quit(null);
+            });
+            watcher.IsBackground = true;
+            watcher.Start();
+        }
+
         // Called on a thread-pool thread by the idle timer. Posting WM_QUIT to
         // this thread would drop it on a queue nothing services, leaving the
         // loop below (and the process) alive for good; the queue that matters
@@ -187,7 +215,7 @@ namespace DshNotifyMe
             }
         }
 
-        public static int Run(string actionDir, string clsid, int idleMs)
+        public static int Run(string actionDir, string clsid, int idleMs, uint parentPid)
         {
             Inbox.ActionDir = actionDir;
             IdleMs = idleMs;
@@ -206,6 +234,7 @@ namespace DshNotifyMe
             MSG warmup;
             PeekMessage(out warmup, IntPtr.Zero, 0, 0, PM_NOREMOVE);
             Idle = new Timer(new TimerCallback(Quit), null, IdleMs, Timeout.Infinite);
+            WatchParent(parentPid);
             MSG msg;
             while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0) {
                 TranslateMessage(ref msg);
@@ -229,4 +258,4 @@ try {
     exit 4
 }
 
-exit [DshNotifyMe.Server]::Run($actionDir, $CLSID, $ACTIVE_MINUTES * 60 * 1000)
+exit [DshNotifyMe.Server]::Run($actionDir, $CLSID, $ACTIVE_MINUTES * 60 * 1000, [uint32]$parentPid)

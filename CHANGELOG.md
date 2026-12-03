@@ -2,6 +2,27 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [未发布]
+
+Windows 上点通知会留下一个黑框、抬窗还要多等一拍（[#76](https://github.com/chromoany/dsh-notify-me/issues/76)、[#77](https://github.com/chromoany/dsh-notify-me/issues/77)，报告 [msTemp001](https://github.com/msTemp001)、[dawn2766](https://github.com/dawn2766)，方案讨论 [GreatZack](https://github.com/GreatZack)）。
+
+### 修复
+
+- **默认终端为 Windows Terminal 时，点击通知留下一个可见的 PowerShell 控制台窗口**（[#76](https://github.com/chromoany/dsh-notify-me/issues/76)）：AUMID 的 `LocalServer32` 由 DcomLaunch 拉起，那是一个新建控制台的进程；而 `-WindowStyle Hidden` 只隐藏 PowerShell 自己的控制台窗口——默认终端是 Windows Terminal 时真正显示内容的是 WindowsTerminal.exe 的窗口，这条隐藏命令够不着它，于是每次点击都留下一个黑框，要等激活器空闲十分钟退出才消失。现在宿主在每次发 Toast 前用 `windowsHide`（`CREATE_NO_WINDOW`，进程根本不建控制台）预起一个同 CLSID 的服务器，系统再次激活时复用的是这个进程，点击不再新开窗口；注册表里那条命令保留为兜底，只有预热还没就绪的极窄窗口才会走到它。宿主停止时预热进程被回收；宿主被任务管理器结束或崩溃时，那段回收代码跑不到，所以预热进程还带着宿主的 pid 启动，在后台等父进程句柄关闭（`WaitForSingleObject`）就自己退出——不会变成 [#71](https://github.com/chromoany/dsh-notify-me/issues/71) 那种孤儿常驻。平时仍按十分钟空闲自行退出。
+- **每次注册 AUMID / CLSID 会闪几个 `reg.exe` 控制台窗口**（[#76](https://github.com/chromoany/dsh-notify-me/issues/76)）：`lib/win-toast.js` 的两处 `execFile("reg", …)` 没传 `windowsHide`，Node 的默认值是 `false`。两处现在都带 `{ windowsHide: true }`。
+
+### 变更
+
+- **点通知到窗口抬起来之间的等待缩短**（[#77](https://github.com/chromoany/dsh-notify-me/issues/77)）：页面取动作目录的间隔从 1500 ms 收到 300 ms，点击后最多少等 1.2 s。抬窗脚本本身的耗时未变。
+
+### 测试
+
+- `smoke/win-toast-test.mjs`：断言每次发 Toast 前先用 `windowsHide` 预热激活器、再 spawn 通知脚本（两次 spawn，顺序固定），并断言每次 `reg.exe` 都带 `windowsHide`；`fakeExec` 与「注册被拒」用例改为接受 `(file, args, options, callback)` 四参签名。
+
+### 文档
+
+- 四份 README 的 Windows Toast 章节与「已知限制」补上这条：`-WindowStyle Hidden` 在默认终端为 Windows Terminal 时无效、预热服务器解决什么、以及预热未就绪时仍可能看到窗口的边界。
+
 ## [1.28.7] — 2026-12-01
 
 macOS 桌面端两个「看起来像插件坏了」的坑（[#75](https://github.com/chromoany/dsh-notify-me/issues/75)，报告 [lhy1111](https://github.com/lhy1111)）：助手晚于 DSH 编译时永远认不出来，以及系统在「镜像或共享屏幕」时把通知整体静音、插件侧完全看不见。后者是系统行为，不是插件缺陷，只能写进文档。

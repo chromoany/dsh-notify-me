@@ -97,9 +97,10 @@ function fakeSpawn(bin, args, opts) {
   spawned.push({ bin, args, opts });
   return fakeChild(0, '');
 }
-function fakeExec(file, args, cb) {
-  execCalls.push({ file, args });
-  if (typeof cb === 'function') cb(null);
+function fakeExec(file, args, opts, cb) {
+  execCalls.push({ file, args, opts });
+  const done = typeof cb === 'function' ? cb : opts;
+  if (typeof done === 'function') done(null);
 }
 function decodePayload(call) {
   const at = call.args.indexOf('-Base64');
@@ -193,10 +194,14 @@ try {
   assert(sent.status === 200 && sentBody.ok === true, 'an accepted approval answers 200 ok');
   assert(typeof sentBody.token === 'string' && sentBody.token.length === 32, 'the page gets a 32-hex token');
   assert(typeof sentBody.id === 'string' && sentBody.id.length <= 16, 'the history tag fits the Windows limit');
-  assert(spawned.length === 1, 'one PowerShell spawn per toast');
-  assert(spawned[0].bin === psPath && spawned[0].args.includes('-File') && spawned[0].args.includes(scriptPath),
+  assert(spawned.length === 2, 'the toast warms the COM server once, then spawns the helper once');
+  assert(spawned[0].opts.windowsHide === true && spawned[0].args.some((a) => a.endsWith('win-toast-activator.ps1')),
+    'the COM server runs windowless, so a click never opens a console');
+  assert(spawned[0].args.includes('-ParentPid') && spawned[0].args.includes(String(process.pid)),
+    'the warm server is told which host it must not outlive');
+  assert(spawned[1].bin === psPath && spawned[1].args.includes('-File') && spawned[1].args.includes(scriptPath),
     'the helper script is the spawned file');
-  const payload = decodePayload(spawned[0]);
+  const payload = decodePayload(spawned[1]);
   assert(payload.aumid === 'test.aumid', 'the AUMID reaches the helper');
   assert(payload.title === APPROVAL.title && payload.body === APPROVAL.body, 'title and body reach the helper');
   assert(payload.tag === sentBody.id && payload.session === 'sess-1', 'history tag and session reach the helper');
@@ -207,6 +212,7 @@ try {
   assert(payload.persist === false, 'an approval is not a "never close" reminder');
 
   assert(execCalls.length === 5, 'the first toast clears the old handler, registers the AUMID, its activator and the icon');
+  assert(execCalls.every((c) => c.opts && c.opts.windowsHide === true), 'every reg.exe call runs windowless');
   const regs = execCalls.map((c) => c.args.join(' '));
   // Up to 1.28.5 a `dsh-notify-me://` handler answered the click. It is gone: a
   // stale key pointing at a script nobody writes any more would raise a WSH
@@ -364,8 +370,19 @@ try {
     'the message queue exists before the idle timer can fire');
   assert(activatorPs1.includes('Environment.Exit(0)'),
     'a refused post still ends the process');
-  assert(activatorPs1.includes('Run($actionDir, $CLSID, $ACTIVE_MINUTES * 60 * 1000)'),
-    'the script hands the activator its idle window in milliseconds');
+  assert(activatorPs1.includes('Run($actionDir, $CLSID, $ACTIVE_MINUTES * 60 * 1000, [uint32]$parentPid)'),
+    'the script hands the activator its idle window and its host pid');
+  assert(activatorPs1.includes('$args[$i] -eq "-ParentPid"') && activatorPs1.includes('WatchParent(parentPid)'),
+    'the activator parses the host pid and watches it');
+  assert(activatorPs1.includes('WaitForSingleObject(handle, INFINITE)'),
+    'a host that dies without cleaning up still takes the server down');
+  assert(!regs[4].includes('-ParentPid'),
+    'the registry fallback keeps its command line: DcomLaunch has no host pid to pass');
+
+  const clientJs = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8');
+  const pollInterval = clientJs.match(/\}, (\d+)\);\n    \}\n    function showWinToast\(/);
+  assert(pollInterval !== null && Number(pollInterval[1]) === 300,
+    'the page reads the action directory every 300 ms, not 1500');
 
   // 3j. A refused registration is retried, not cached for the life of the host:
   // one transient `reg add` refusal (an antivirus holding the key open, a locked
@@ -379,9 +396,10 @@ try {
   const flaky = mount({}, {
     now: () => regClock,
     retryMs: 60000,
-    execFile(file, args, cb) {
+    execFile(file, args, opts, cb) {
       retryRegs.push(args.join(' '));
-      if (typeof cb === 'function') cb(regRefused ? refusal : null);
+      const done = typeof cb === 'function' ? cb : opts;
+      if (typeof done === 'function') done(regRefused ? refusal : null);
     },
   }, undefined, { warn(message) { warnings.push(message); } });
   const denied = await post(flaky[0].handler, { ...APPROVAL, tag: 'flaky-1' });
