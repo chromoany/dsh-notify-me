@@ -2,7 +2,7 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
-## [未发布]
+## [1.28.8] — 2026-12-04
 
 Windows 上点通知会弹出命令行窗口，跳转也慢（[#76](https://github.com/chromoany/dsh-notify-me/issues/76)、[#77](https://github.com/chromoany/dsh-notify-me/issues/77)，报告 [msTemp001](https://github.com/msTemp001)、[dawn2766](https://github.com/dawn2766)）：1.28.6 起点击一律由 DCOM 拉起 COM 激活器，而 PowerShell 是控制台程序，那条路径总会分配一个控制台；默认终端是 Windows Terminal 时这个控制台成为一个可见的 Terminal 标签，还要等约 1.2 秒的 PowerShell 冷启动。两个现象同源。
 
