@@ -12,6 +12,12 @@
 #   powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
 #       -File win-toast-activator.ps1 -ActionDir <actions dir>   (COM appends -Embedding)
 #
+# The host-warmed copy (lib/win-toast.js starts it under `conhost --headless`
+# before every toast) gets one extra argument, `-WatchPid <host pid>`: it polls
+# that process and exits with it, so a host that quits or crashes leaves no
+# PowerShell behind (#71). The registry copy has no such argument and relies on
+# the idle timer alone.
+#
 # The server implements INotificationActivationCallback -- the interface the
 # toast platform calls, and the one the reporter of issue #58 got stuck on. The
 # IID below is the real one: Windows ships a proxy for it under
@@ -36,8 +42,10 @@
 $ErrorActionPreference = "Stop"
 
 $actionDir = ""
+$watchPid = 0
 for ($i = 0; $i -lt $args.Length - 1; $i++) {
     if ($args[$i] -eq "-ActionDir") { $actionDir = $args[$i + 1] }
+    if ($args[$i] -eq "-WatchPid") { [int]::TryParse($args[$i + 1], [ref]$watchPid) | Out-Null }
 }
 if ($actionDir -eq "") { exit 2 }
 
@@ -46,6 +54,7 @@ $ACTIVE_MINUTES = 10
 
 $source = @'
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -158,6 +167,7 @@ namespace DshNotifyMe
 
         static readonly object Gate = new object();
         static Timer Idle;
+        static Timer Watch;
         static int IdleMs = 600000;
         static uint MainThreadId;
         static bool Stopping;
@@ -187,7 +197,23 @@ namespace DshNotifyMe
             }
         }
 
-        public static int Run(string actionDir, string clsid, int idleMs)
+        // A warm server started by the host must not outlive it: the host process
+        // exiting is the one shutdown signal that also covers a crash, where no
+        // disposal code runs at all (issue #71 was a leftover PowerShell).
+        static void WatchHost(object state)
+        {
+            try {
+                using (Process host = Process.GetProcessById((int)state)) {
+                    if (!host.HasExited) return;
+                }
+            } catch (ArgumentException) {
+                // Already gone between polls: the pid no longer names a process.
+            } catch (InvalidOperationException) {
+            }
+            Quit(null);
+        }
+
+        public static int Run(string actionDir, string clsid, int idleMs, int watchPid)
         {
             Inbox.ActionDir = actionDir;
             IdleMs = idleMs;
@@ -206,6 +232,9 @@ namespace DshNotifyMe
             MSG warmup;
             PeekMessage(out warmup, IntPtr.Zero, 0, 0, PM_NOREMOVE);
             Idle = new Timer(new TimerCallback(Quit), null, IdleMs, Timeout.Infinite);
+            if (watchPid > 0) {
+                Watch = new Timer(new TimerCallback(WatchHost), watchPid, 1000, 1000);
+            }
             MSG msg;
             while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0) {
                 TranslateMessage(ref msg);
@@ -214,6 +243,7 @@ namespace DshNotifyMe
             lock (Gate) {
                 Stopping = true;
                 Idle.Dispose();
+                if (Watch != null) Watch.Dispose();
             }
             CoRevokeClassObject(cookie);
             return 0;
@@ -229,4 +259,4 @@ try {
     exit 4
 }
 
-exit [DshNotifyMe.Server]::Run($actionDir, $CLSID, $ACTIVE_MINUTES * 60 * 1000)
+exit [DshNotifyMe.Server]::Run($actionDir, $CLSID, $ACTIVE_MINUTES * 60 * 1000, $watchPid)

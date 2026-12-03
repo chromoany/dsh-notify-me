@@ -71,8 +71,10 @@ const realLocalAppData = process.env.LOCALAPPDATA;
 process.env.LOCALAPPDATA = tmp;
 const psPath = path.join(tmp, 'powershell.exe');
 const scriptPath = path.join(tmp, 'win-toast.ps1');
+const conhostPath = path.join(tmp, 'conhost.exe');
 fs.writeFileSync(psPath, '');
 fs.writeFileSync(scriptPath, '');
+fs.writeFileSync(conhostPath, '');
 const actionsDir = path.join(tmp, 'dsh-notify-me', 'actions');
 // A profile upgraded from 1.28.5 still carries the protocol handler script; the
 // registration clears the key first and the file only after that.
@@ -82,11 +84,14 @@ fs.writeFileSync(legacyHandler, 'stale handler');
 
 const spawned = [];
 const execCalls = [];
+const killed = [];
+const disposers = [];
 function fakeChild(code, stderr) {
   const child = new EventEmitter();
   child.stderr = new EventEmitter();
   child.stderr.setEncoding = () => {};
-  child.kill = () => {};
+  child.killed = false;
+  child.kill = () => { child.killed = true; killed.push(child); };
   process.nextTick(() => {
     if (stderr) child.stderr.emit('data', stderr);
     child.emit('close', code);
@@ -94,12 +99,15 @@ function fakeChild(code, stderr) {
   return child;
 }
 function fakeSpawn(bin, args, opts) {
-  spawned.push({ bin, args, opts });
-  return fakeChild(0, '');
+  const child = fakeChild(0, '');
+  child.pid = 4242 + spawned.length;
+  spawned.push({ bin, args, opts, child });
+  return child;
 }
-function fakeExec(file, args, cb) {
-  execCalls.push({ file, args });
-  if (typeof cb === 'function') cb(null);
+function fakeExec(file, args, opts, cb) {
+  const done = typeof cb === 'function' ? cb : opts;
+  execCalls.push({ file, args, opts });
+  if (typeof done === 'function') done(null);
 }
 function decodePayload(call) {
   const at = call.args.indexOf('-Base64');
@@ -109,13 +117,18 @@ function decodePayload(call) {
 function mount(config = {}, deps = {}, shared = { bindHost: undefined, allowedOrigins: [] }, logger) {
   const routes = [];
   const ctx = {
-    effect(fn) { fn(); return () => {}; },
+    effect(fn) {
+      const dispose = fn();
+      if (typeof dispose === 'function') disposers.push(dispose);
+      return () => {};
+    },
     webServer: { register(route) { routes.push(route); return () => {}; } },
   };
   win.mountWinToast(ctx, config, shared, logger, {
     spawn: fakeSpawn,
     execFile: fakeExec,
     psPath: psPath,
+    conhostPath: conhostPath,
     scriptPath: scriptPath,
     aumid: 'test.aumid',
     osBuild: 26200,
@@ -193,10 +206,15 @@ try {
   assert(sent.status === 200 && sentBody.ok === true, 'an accepted approval answers 200 ok');
   assert(typeof sentBody.token === 'string' && sentBody.token.length === 32, 'the page gets a 32-hex token');
   assert(typeof sentBody.id === 'string' && sentBody.id.length <= 16, 'the history tag fits the Windows limit');
-  assert(spawned.length === 1, 'one PowerShell spawn per toast');
-  assert(spawned[0].bin === psPath && spawned[0].args.includes('-File') && spawned[0].args.includes(scriptPath),
+  assert(spawned.length === 2, 'a toast starts the warm activator, then the helper');
+  assert(spawned[0].bin === conhostPath && spawned[0].args[0] === '--headless' && spawned[0].args.includes(psPath) &&
+    spawned[0].args.some((arg) => arg.includes('win-toast-activator.ps1')) && spawned[0].opts.windowsHide === true,
+    'the warm activator is started under a headless console, before the helper (#76)');
+  assert(spawned[0].args.includes('-WatchPid') && spawned[0].args.includes(String(process.pid)),
+    'the warm activator follows the host process so it cannot outlive it (#71)');
+  assert(spawned[1].bin === psPath && spawned[1].args.includes('-File') && spawned[1].args.includes(scriptPath),
     'the helper script is the spawned file');
-  const payload = decodePayload(spawned[0]);
+  const payload = decodePayload(spawned[1]);
   assert(payload.aumid === 'test.aumid', 'the AUMID reaches the helper');
   assert(payload.title === APPROVAL.title && payload.body === APPROVAL.body, 'title and body reach the helper');
   assert(payload.tag === sentBody.id && payload.session === 'sess-1', 'history tag and session reach the helper');
@@ -207,6 +225,8 @@ try {
   assert(payload.persist === false, 'an approval is not a "never close" reminder');
 
   assert(execCalls.length === 5, 'the first toast clears the old handler, registers the AUMID, its activator and the icon');
+  assert(execCalls.every((c) => c.opts && c.opts.windowsHide === true),
+    'every reg.exe call runs windowless, or the registration flashes a console (#76)');
   const regs = execCalls.map((c) => c.args.join(' '));
   // Up to 1.28.5 a `dsh-notify-me://` handler answered the click. It is gone: a
   // stale key pointing at a script nobody writes any more would raise a WSH
@@ -230,6 +250,18 @@ try {
     'the activator CLSID gains a LocalServer32');
   assert(regs[4].includes('win-toast-activator.ps1'), 'the local server is the activator script');
   assert(regs[4].includes(actionsDir), 'the local server is pointed at the actions directory');
+  // Issue #76: DcomLaunch always allocates a console for LocalServer32. Wrapping
+  // the command in `conhost --headless` gives it one that never draws, even when
+  // Windows Terminal is the default terminal.
+  assert(regs[4].includes(conhostPath) && regs[4].includes('--headless'),
+    'the fallback server runs under a headless console, got ' + JSON.stringify(regs[4]));
+  assert(!regs[4].includes('-WindowStyle Hidden'),
+    'the hidden-window flag is gone: it never reached a Terminal-hosted console');
+  // DcomLaunch starts the registry copy with no host to follow: a watchdog pid
+  // baked into that command would name whoever registered it, and the server
+  // would quit as soon as that pid was reused or gone.
+  assert(!regs[4].includes('-WatchPid'),
+    'the registry copy carries no host watchdog, got ' + JSON.stringify(regs[4]));
 
   // 3b. Approve click: single use, bound to the approval key.
   writeAction('a1.txt', 'dsh-notify-me://approve?token=' + sentBody.token);
@@ -364,8 +396,8 @@ try {
     'the message queue exists before the idle timer can fire');
   assert(activatorPs1.includes('Environment.Exit(0)'),
     'a refused post still ends the process');
-  assert(activatorPs1.includes('Run($actionDir, $CLSID, $ACTIVE_MINUTES * 60 * 1000)'),
-    'the script hands the activator its idle window in milliseconds');
+  assert(activatorPs1.includes('Run($actionDir, $CLSID, $ACTIVE_MINUTES * 60 * 1000, $watchPid)'),
+    'the script hands the activator its idle window in milliseconds and the pid to follow');
 
   // 3j. A refused registration is retried, not cached for the life of the host:
   // one transient `reg add` refusal (an antivirus holding the key open, a locked
@@ -379,9 +411,10 @@ try {
   const flaky = mount({}, {
     now: () => regClock,
     retryMs: 60000,
-    execFile(file, args, cb) {
+    execFile(file, args, opts, cb) {
+      const done = typeof cb === 'function' ? cb : opts;
       retryRegs.push(args.join(' '));
-      if (typeof cb === 'function') cb(regRefused ? refusal : null);
+      if (typeof done === 'function') done(regRefused ? refusal : null);
     },
   }, undefined, { warn(message) { warnings.push(message); } });
   const denied = await post(flaky[0].handler, { ...APPROVAL, tag: 'flaky-1' });
@@ -406,6 +439,46 @@ try {
   const cached = JSON.parse((await post(flaky[0].handler, { ...APPROVAL, tag: 'flaky-4' })).body);
   assert(cached.detail === undefined && retryRegs.length === fullRun,
     'a success is cached: not one registration per toast');
+
+  // 3k. The warm server is one per mount, not one per toast, and it belongs to
+  // the plugin: disposal (a reload, a host shutdown) kills it, or it would be the
+  // leftover PowerShell #71 was about.
+  const clientJs = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8');
+  assert(/winNative\.poll = setInterval\(function \(\) \{[\s\S]*?\}, 300\);/.test(clientJs),
+    'the page polls the click path every 300 ms, not 1.5 s (#77)');
+
+  const beforeDispose = disposers.length;
+  const wasSpawned = spawned.length;
+  const disposable = mount();
+  await post(disposable[0].handler, { title: 'DSH needs you', body: 'session: bash', tag: 'q-4' });
+  assert(spawned.length - wasSpawned === 2, 'the first toast of a mount starts the activator, then the helper');
+  const warm = spawned[wasSpawned];
+  assert(warm.opts.windowsHide === true && warm.args.some((arg) => arg.includes('win-toast-activator.ps1')),
+    'the warm activator is started windowless');
+  await post(disposable[0].handler, { title: 'DSH needs you', body: 'session: bash', tag: 'q-5' });
+  assert(spawned.length - wasSpawned === 3, 'a second toast reuses the running activator, got ' + (spawned.length - wasSpawned));
+  for (const dispose of disposers.slice(beforeDispose)) dispose();
+  assert(warm.child.killed === true, 'disposing the plugin stops the warm activator');
+  // The headless console is only the parent; killing it leaves the PowerShell
+  // that owns the COM registration behind, so disposal takes the whole tree.
+  const treeKill = execCalls.filter((call) => call.file === 'taskkill').pop();
+  assert(treeKill !== undefined && treeKill.args.join(' ') === '/PID ' + warm.child.pid + ' /T /F' &&
+    treeKill.opts.windowsHide === true,
+    'disposal kills the headless console tree, got ' + JSON.stringify(treeKill && treeKill.args));
+
+  // 3l. A machine without `conhost --headless` keeps the 1.28.7 behaviour rather
+  // than trading a known-imperfect fallback for a guaranteed console: the
+  // registry command falls back to `-WindowStyle Hidden`, and the warm copy is
+  // spawned straight as PowerShell (windowsHide already covers that spawn).
+  const fallbackSpawned = spawned.length;
+  const fallback = mount({}, { conhostPath: path.join(tmp, 'missing-conhost.exe') });
+  await post(fallback[0].handler, { ...APPROVAL, tag: 'no-conhost-1' });
+  assert(spawned[fallbackSpawned].bin === psPath,
+    'without a headless console the warm activator runs as PowerShell, got ' + JSON.stringify(spawned[fallbackSpawned].bin));
+  assert(spawned[fallbackSpawned].opts.windowsHide === true, 'the fallback activator is still started windowless');
+  const fallbackReg = execCalls.filter((call) => call.args.join(' ').includes('LocalServer32')).pop().args.join(' ');
+  assert(fallbackReg.includes('-WindowStyle Hidden'),
+    'without a headless console the registry copy keeps the hidden-window flag, got ' + JSON.stringify(fallbackReg));
 } finally {
   if (realLocalAppData === undefined) delete process.env.LOCALAPPDATA;
   else process.env.LOCALAPPDATA = realLocalAppData;

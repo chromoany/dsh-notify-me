@@ -239,6 +239,43 @@ try {
   fs.rmSync(tempDir, { recursive: true, force: true });
 }
 
+// The compiled helper is the fast path the route prefers (#77): build it into a
+// scratch profile, then drive the route with it. A machine without csc.exe
+// reports null and the script above is what users get; both outcomes are valid,
+// silently shipping a broken preference is not.
+if (process.platform === 'win32') {
+  const focusHost = await import(pathToFileURL(path.join(ROOT, 'lib', 'win-focus-host.js')).href);
+  const scratchProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-notify-me-focus-bin-'));
+  const realLocalAppData = process.env.LOCALAPPDATA;
+  const realElectron = Object.getOwnPropertyDescriptor(process.versions, 'electron');
+  process.env.LOCALAPPDATA = scratchProfile;
+  process.env.DSH_NOTIFY_ME_FOCUS_PID = '2147483';
+  Object.defineProperty(process.versions, 'electron', { value: 'test', configurable: true, writable: true });
+  try {
+    assert(focusHost.focusHostPath() === null, 'no helper is reported before the first build');
+    const built = await focusHost.ensureFocusHost();
+    assert(built === null || fs.existsSync(built), 'a reported helper exists on disk, got ' + built);
+    if (built !== null) {
+      await sleep(450); // outside the coalescing window left by the script cases
+      const viaHelper = await callRoute({ method: 'POST', headers: required });
+      assert(viaHelper.status === 200 || viaHelper.status === 202,
+        'the route answers with the compiled helper (got ' + viaHelper.status + ' ' + JSON.stringify(viaHelper.body) + ')');
+      assert(typeof viaHelper.body.detail === 'string' && !viaHelper.body.detail.startsWith('spawn'),
+        'the helper printed a DETAIL line, got ' + JSON.stringify(viaHelper.body.detail));
+      console.log('focus helper OK: built once, answers the route with DETAIL: ' + viaHelper.body.detail);
+    } else {
+      console.log('focus helper skipped: csc.exe unavailable, the PowerShell fallback answers');
+    }
+  } finally {
+    if (realLocalAppData === undefined) delete process.env.LOCALAPPDATA;
+    else process.env.LOCALAPPDATA = realLocalAppData;
+    delete process.env.DSH_NOTIFY_ME_FOCUS_PID;
+    if (realElectron === undefined) delete process.versions.electron;
+    else Object.defineProperty(process.versions, 'electron', realElectron);
+    fs.rmSync(scratchProfile, { recursive: true, force: true });
+  }
+}
+
 // The toast icon (issue #66): a plain static PNG the notification platform
 // fetches by URL. It carries no session data, so it is served without the focus
 // route's gate — the platform's image fetch sends no page headers to match.

@@ -30,6 +30,8 @@
     "lib/win-toast.js",
     "lib/win-toast.ps1",
     "lib/win-toast-activator.ps1",
+    "lib/win-focus-host.cs",
+    "lib/win-focus-host.js",
     "assets/toast-icon.png"
   ],
   "keywords": [

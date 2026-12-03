@@ -2,6 +2,28 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [未发布]
+
+Windows 上点通知会弹出命令行窗口，跳转也慢（[#76](https://github.com/chromoany/dsh-notify-me/issues/76)、[#77](https://github.com/chromoany/dsh-notify-me/issues/77)，报告 [msTemp001](https://github.com/msTemp001)、[dawn2766](https://github.com/dawn2766)）：1.28.6 起点击一律由 DCOM 拉起 COM 激活器，而 PowerShell 是控制台程序，那条路径总会分配一个控制台；默认终端是 Windows Terminal 时这个控制台成为一个可见的 Terminal 标签，还要等约 1.2 秒的 PowerShell 冷启动。两个现象同源。
+
+### 修复
+
+- **点击通知弹出 PowerShell 窗口**（[#76](https://github.com/chromoany/dsh-notify-me/issues/76)）：注册表里的 `LocalServer32` 改成 `conhost.exe --headless powershell.exe …`，由 headless 的 conhost 承载控制台，不再向桌面要窗口。实测冷启动 841–941 ms（原来 1199 ms），激活期间/之后没有新增可见窗口，点击链路（含系统兜底冷启动）不再出现任何 Terminal 标签。发 Toast 之前宿主仍会先用同样命令把激活器起好，系统激活时直接复用（十几毫秒）；预热进程随通知而起，空闲 10 分钟自退，宿主停止、插件卸载或宿主进程意外退出时自行结束（卸载时用 `taskkill /T` 连控制台树一起收，异常退出由 `-WatchPid` 看门狗兜住）——不是开机常驻。
+- **注册时闪 `reg.exe` 黑框**：`lib/win-toast.js` 里两处 `execFile("reg", …)` 补 `windowsHide`（Node 默认 `false`），第一次发通知不再闪窗。
+
+### 变更
+
+- **点击到抬窗的等待**（[#77](https://github.com/chromoany/dsh-notify-me/issues/77)）：抬窗改用按需编译的原生 helper（`lib/win-focus-host.cs`，GUI 子系统，不分配控制台）：实测窗口已在前台时进程 71 ms、图标化窗口从调用到 `FOCUSED=1` 66 ms，原来那条 PowerShell 要 440–1000 ms；首次使用当场编译约 250 ms，插件激活时已在后台编译，机器上没有 .NET Framework 编译器则退回原脚本。页面动作探针从 1.5 秒收到 0.3 秒，探针是 loopback 上只读内存的 GET，代价可以忽略；页面发现点击的延迟从最多 1.5 秒降到最多 0.3 秒。
+
+### 测试
+
+- `smoke/win-toast-test.mjs`：断言先起 `conhost --headless` 包住的激活器、再起 helper；第二条通知复用同一进程；注册命令含 `--headless` 且不再含 `-WindowStyle Hidden`；所有 `reg.exe` 调用都带 `windowsHide`；动作探针为 300 ms；新增 dispose 用例，卸载时预热进程被 kill。
+- `smoke/host-route-test.mjs`：在临时 profile 里真编译一次 focus helper 并走一遍抬窗路由，断言 200/202 与 `DETAIL:` 行；没有编译器时断言安静地跳过。
+
+### 文档
+
+- 四份 README：抬窗一节写明原生 helper 与 PowerShell 兜底、实测 66–71 ms；`LocalServer32` 一节改写为 `conhost --headless` 及零窗口实测；动作探针 1.5 秒 → 0.3 秒并说明原因；删掉「冷启动几十毫秒」的错误说法；「已知限制」改写为「兜底冷启动慢约 0.85–0.95 秒但不再露窗」与 10 分钟驻留。
+
 ## [1.28.7] — 2026-12-01
 
 macOS 桌面端两个「看起来像插件坏了」的坑（[#75](https://github.com/chromoany/dsh-notify-me/issues/75)，报告 [lhy1111](https://github.com/lhy1111)）：助手晚于 DSH 编译时永远认不出来，以及系统在「镜像或共享屏幕」时把通知整体静音、插件侧完全看不见。后者是系统行为，不是插件缺陷，只能写进文档。
