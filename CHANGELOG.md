@@ -2,6 +2,25 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.9] — 2026-12-06
+
+侧边栏里的插件页盖住对话时，提醒反而全被吞掉（[#79](https://github.com/chromoany/dsh-notify-me/issues/79)，报告 [dawn2766](https://github.com/dawn2766)），以及页面拿不到按钮时，审批通知不肯说清该怎么办（[#80](https://github.com/chromoany/dsh-notify-me/issues/80)，报告 [glvaper](https://github.com/glvaper)）。两个现象同源的一半在宿主那边，插件这边能改的是「谁算在屏幕上」与「说不说出下一步」。
+
+### 修复
+
+- **打开插件 / 技能 / 自动化任务页后，「当前对话不提醒」把整段提醒都吞掉**（[#79](https://github.com/chromoany/dsh-notify-me/issues/79)）：DSH 把主槽位从对话换成插件页、技能页或自动化任务页时，并不会释放对话的 `retainedBy.mainView` 持有量——`navigation.ts` 只在面板回到对话、或另一个会话顶进来时才 `clearMain`——于是宿主和我们自己都还认为那个对话「在屏幕上」。插件现在的「在屏幕上」直接问 layout 服务的 `panelInfo.activePanelId`：主槽位被任何页占着，就当作对话不在眼前，`currentHiddenOnly` 不再静音，`donePolicy: smart` 也照常提醒。对话本身仍是宿主的「主会话」（`currentSessionId()` 不动），子代理静音、对话标题、完成正文的取文都按原来的主会话走；切回对话后同一套规则立刻恢复安静。
+- **那种状态下列表也不会出现绿点**：这是宿主 `ui-session` 自己的判定（`isMain` 同样只看 `retainedBy.mainView`），插件写不了那个状态。现在 `debug().onScreenSession` 与 `debug().mainPanel` 分别给出「用户眼前是哪个对话」与「是谁盖住了它」，报告问题时一眼能看清是哪一层，已在上游单独说明。
+
+### 变更
+
+- **按钮画不出来时，审批正文自己说明白**（[#80](https://github.com/chromoany/dsh-notify-me/issues/80)）：页面的 `new Notification()` 按规范带不了 `actions`，只有 Service Worker 的 `showNotification` 能画按钮；审批走到构造器或普通 worker 通道时，正文末尾补一句「（点开通知回到对话里裁决）」，点开仍是抬窗 + 切会话，等待不会过期。按通知语言给简中 / 繁中 / 英 / 俄四份文案，带按钮的那条通道不加这句。
+- `debug()` 新增 `lastToastChannel`（最近一条通知走的哪条通道：`win-native` / `mac-native` / `sw-actions` / `constructor` / `worker` / `refused`）与 `displayMode`（`standalone` = 安装成应用后打开的窗口 / `browser`），设置页「运行环境与诊断」同步。
+
+### 测试
+
+- `smoke/smoke-test.cjs` 新增 `panelCoversConversation()`：假 layout 服务把主槽位切到插件页后，被盖住的审批与完成都要发提醒（`currentHiddenOnly` 与 `donePolicy: smart` 都开着），切回对话后重新安静；断言 `debug().onScreenSession` / `mainPanel` / `currentSession` 三个口径互不串味。
+- 新增 `approvalBodyWhenButtonsImpossible()`：没有 Service Worker 时审批走构造器，正文带提示、`actions` 未定义、`lastToastChannel.channel === "constructor"`、`displayMode === "browser"`，切英文后提示跟着变；桥接可用时审批走 `showNotification` 带两个按钮、正文不带提示、通道记 `sw-actions`；桥接可用但 worker 拒收时，兜底到构造器的那条正文同样带提示。
+
 ## [1.28.8] — 2026-12-04
 
 Windows 上点通知会弹出命令行窗口，跳转也慢（[#76](https://github.com/chromoany/dsh-notify-me/issues/76)、[#77](https://github.com/chromoany/dsh-notify-me/issues/77)，报告 [msTemp001](https://github.com/msTemp001)、[dawn2766](https://github.com/dawn2766)）：1.28.6 起点击一律由 DCOM 拉起 COM 激活器，而 PowerShell 是控制台程序，那条路径总会分配一个控制台；默认终端是 Windows Terminal 时这个控制台成为一个可见的 Terminal 标签，还要等约 1.2 秒的 PowerShell 冷启动。两个现象同源。

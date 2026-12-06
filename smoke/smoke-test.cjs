@@ -5595,6 +5595,188 @@ function languageModes() {
   console.log('language modes OK: zh-TW / zh-HK / zh-MO / zh-Hant, doc-lang fallback, unshipped tags read English (#61), pinned wins, settings dictionary and picker, live switch, ru auto/pinned and its own settings page');
 }
 
+// ── 侧边栏页面盖住对话时,它不再算「在屏幕上」(issue #79) ──────────────
+// DSH 在主槽位显示插件 / 技能 / 自动化任务页时并不释放对话的 mainView 持有量
+// (navigation 只有在面板回到对话、或另一会话顶进来时才 clearMain),所以
+// retainedBy.mainView 会说「s1 在屏幕上」,而 s1 其实被一页盖住了 ——「当前对话
+// 不提醒」于是把这条等待吞了。规则改成问 layout 自己的选择。
+async function panelCoversConversation() {
+  console.log('\n— a sidebar page covering the conversation is not "on screen" (issue #79) —');
+  const b = bootBundle({ withNotification: true });
+  const host = buildHost({ withSessionStatus: true });
+  let panel = null; // null = the conversation occupies the main slot
+  host.ctx.layout = { panelInfo: { getSnapshot: () => ({ activePanelId: panel }) } };
+  host.setFace({ sessionId: 's1', running: false, pending: [], nodes: [], partial: null });
+  const { mod, win, events } = b;
+  mod.apply(host.ctx);
+  win.__dshNotifyMe.onEvent = (kind, payload) => events.push({ kind, ...payload });
+  win.__dshNotifyMe.setConfig({
+    sound: false, language: 'zh', enabled: true, idleMinutes: 0,
+    currentHiddenOnly: true, donePolicy: 'smart',
+  });
+  // 0.1.6+ list shape: no `current`; the main slot's retention marks the session
+  host.setList({ ids: ['s1'], byId: { s1: { displayTitle: '主线', retainedBy: { mainView: 1 } } }, phase: 'ready' });
+  host.notifyList();
+
+  // 1) conversation visible: the wait is already on screen, so it stays quiet
+  events.length = 0;
+  host.setFace({ ...host.faceSnap(), running: true, pending: [approval('a:panel1')] });
+  host.notifyFace();
+  assert(events.filter((e) => e.kind === 'attention').length === 0,
+    'the approval stays quiet while the conversation is the visible panel');
+  assert(win.__dshNotifyMe.debug().onScreenSession === 's1', 'debug() names the on-screen session');
+
+  // 2) a sidebar page takes the main slot: the same wait must reach the user
+  panel = 'plugin-manager';
+  assert(win.__dshNotifyMe.debug().mainPanel === 'plugin-manager', 'debug() names the covering panel');
+  assert(win.__dshNotifyMe.debug().onScreenSession === null, 'nothing is on screen behind the panel');
+  assert(win.__dshNotifyMe.debug().currentSession === 's1',
+    'the host still retains s1 as its main session — the two facts stay distinct');
+  events.length = 0;
+  host.setFace({ ...host.faceSnap(), pending: [approval('a:panel2')] });
+  host.notifyFace();
+  assert(events.filter((e) => e.kind === 'attention').length === 1,
+    'an approval behind a sidebar page is news, got ' + JSON.stringify(events));
+
+  // 3) a completion there is news too (donePolicy "smart" keys off "on screen")
+  events.length = 0;
+  host.setFace({ ...host.faceSnap(), running: true, pending: [] });
+  host.notifyFace();
+  await sleep(400); // the done edge yields to an attention alert within 300ms
+  host.setFace({ ...host.faceSnap(), running: false });
+  host.notifyFace();
+  assert(events.filter((e) => e.kind === 'done').length === 1,
+    'a completion behind a sidebar page reaches the user, got ' + JSON.stringify(events));
+
+  // 4) back to the conversation: its own waits go quiet again
+  panel = null;
+  events.length = 0;
+  host.setFace({ ...host.faceSnap(), running: false, pending: [approval('a:panel3')] });
+  host.notifyFace();
+  assert(events.filter((e) => e.kind === 'attention').length === 0,
+    'returning to the conversation silences its own waits again');
+
+  console.log('panel-aware OK: a covering page makes the conversation alertable again, going back restores silence');
+}
+
+// ── 按钮给不出来时,审批正文自己说明白(issue #80) ───────────────────────
+// 页面的 Notification 构造器按规范带不了 actions;只有 Service Worker 的
+// showNotification 能画按钮。所以审批走到构造器 / 普通 worker 通道时,正文必须
+// 告诉用户「点开通知回到对话里裁决」,否则它看起来就是一条坏掉的审批。
+async function approvalBodyWhenButtonsImpossible() {
+  console.log('\n— an approval that cannot carry buttons says what to do (issue #80) —');
+  const answers = [];
+
+  // 1) no worker: the constructor channel, which cannot carry actions
+  const plain = bootBundle({ withNotification: true });
+  const hostPlain = buildHost({ withSessionStatus: true });
+  plain.mod.apply(hostPlain.ctx);
+  const winPlain = plain.win;
+  winPlain.__dshNotifyMe.setConfig({
+    sound: false, language: 'zh', enabled: true, quickActions: true, idleMinutes: 0,
+    currentHiddenOnly: false, attentionHiddenOnly: false,
+  });
+  hostPlain.setList({ ids: ['s1'], byId: { s1: { displayTitle: '主线', retainedBy: { mainView: 1 } } }, phase: 'ready' });
+  hostPlain.notifyList();
+  hostPlain.setStatus(new Map([['s1', statusRow(answerableApproval('a:hint1', null, answers))]]));
+  hostPlain.notifyStatus();
+  const n = plain.lastNotification();
+  assert(n, 'the approval reached the constructor channel');
+  assert(String(n.config.body).indexOf('点开通知回到对话里裁决') !== -1,
+    'the button-less approval says how to act, got ' + JSON.stringify(n.config.body));
+  assert(String(n.config.body).indexOf(' （点开') === -1,
+    'a full-width bracket needs no ASCII space before it, got ' + JSON.stringify(n.config.body));
+  assert(n.config.actions === undefined, 'the constructor cannot carry actions by spec');
+  const dbg = winPlain.__dshNotifyMe.debug();
+  assert(dbg.lastToastChannel && dbg.lastToastChannel.channel === 'constructor',
+    'debug() records the channel that posted, got ' + JSON.stringify(dbg.lastToastChannel));
+  assert(dbg.displayMode === 'browser', 'a normal window reads as the browser display mode');
+
+  // the copy follows the notification language, not a hard-coded zh string
+  winPlain.__dshNotifyMe.setConfig({ language: 'en' });
+  hostPlain.setStatus(new Map([['s1', statusRow(answerableApproval('a:hint2', null, answers))]]));
+  hostPlain.notifyStatus();
+  const n2 = plain.lastNotification();
+  assert(String(n2.config.body).indexOf('open the notification to decide') !== -1,
+    'the hint is localized, got ' + JSON.stringify(n2.config.body));
+  assert(String(n2.config.body).indexOf('点开通知') === -1, 'no zh copy leaks into the en hint');
+
+  // 2) worker bridge active: the buttons ARE drawn, so the hint must not appear
+  const shown = [];
+  const serviceWorkerStub = {
+    register() {
+      return Promise.resolve({
+        active: {},
+        showNotification(title, opts) { shown.push({ title, opts }); },
+        getNotifications() { return []; },
+      });
+    },
+    addEventListener() {},
+  };
+  const sw = bootBundle({
+    withNotification: true,
+    extend(sandbox, windowStub) {
+      sandbox.navigator = { serviceWorker: serviceWorkerStub };
+      windowStub.__DSH_BOOT__ = { entries: [{ id: 'dsh-notify-me', url: '/plugins/??dsh-notify-me/client.js&rev=eee' }] };
+    },
+  });
+  const hostSw = buildHost({ withSessionStatus: true });
+  sw.mod.apply(hostSw.ctx);
+  sw.win.__dshNotifyMe.setConfig({
+    sound: false, language: 'zh', enabled: true, quickActions: true, idleMinutes: 0,
+    currentHiddenOnly: false, attentionHiddenOnly: false,
+  });
+  await sleep(20); // register() resolves on a promise tick
+  assert(sw.win.__dshNotifyMe.debug().bridge === 'active', 'the worker bridge is active for this case');
+  hostSw.setList({ ids: ['s1'], byId: { s1: { displayTitle: '主线', retainedBy: { mainView: 1 } } }, phase: 'ready' });
+  hostSw.notifyList();
+  hostSw.setStatus(new Map([['s1', statusRow(answerableApproval('a:hint3', null, answers))]]));
+  hostSw.notifyStatus();
+  assert(shown.length === 1, 'the approval went out through the worker, got ' + shown.length);
+  assert(Array.isArray(shown[0].opts.actions) && shown[0].opts.actions.length === 2, 'the toast carries its buttons');
+  assert(String(shown[0].opts.body).indexOf('点开通知') === -1,
+    'a toast with buttons carries no "open it to decide" hint, got ' + JSON.stringify(shown[0].opts.body));
+  assert(sw.win.__dshNotifyMe.debug().lastToastChannel.channel === 'sw-actions',
+    'debug() records the button-carrying channel, got ' + JSON.stringify(sw.win.__dshNotifyMe.debug().lastToastChannel));
+
+  // 3) bridge active but the worker refuses the toast: the fallback body must
+  //    say how to act, since the channel that catches it has no buttons either
+  const refuseSw = {
+    register() {
+      return Promise.resolve({
+        active: {},
+        showNotification() { throw new Error('worker said no'); },
+        getNotifications() { return []; },
+      });
+    },
+    addEventListener() {},
+  };
+  const fb = bootBundle({
+    withNotification: true,
+    extend(sandbox, windowStub) {
+      sandbox.navigator = { serviceWorker: refuseSw };
+      windowStub.__DSH_BOOT__ = { entries: [{ id: 'dsh-notify-me', url: '/plugins/??dsh-notify-me/client.js&rev=fff' }] };
+    },
+  });
+  const hostFb = buildHost({ withSessionStatus: true });
+  fb.mod.apply(hostFb.ctx);
+  fb.win.__dshNotifyMe.setConfig({
+    sound: false, language: 'zh', enabled: true, quickActions: true, idleMinutes: 0,
+    currentHiddenOnly: false, attentionHiddenOnly: false,
+  });
+  await sleep(20);
+  hostFb.setList({ ids: ['s1'], byId: { s1: { displayTitle: '主线', retainedBy: { mainView: 1 } } }, phase: 'ready' });
+  hostFb.notifyList();
+  hostFb.setStatus(new Map([['s1', statusRow(answerableApproval('a:hint4', null, answers))]]));
+  hostFb.notifyStatus();
+  const n3 = fb.lastNotification();
+  assert(n3, 'a refusing worker still leaves the approval somewhere visible');
+  assert(String(n3.config.body).indexOf('点开通知回到对话里裁决') !== -1,
+    'the fallback after a refusing worker says how to act too, got ' + JSON.stringify(n3.config.body));
+
+  console.log('buttonless-hint OK: constructor/worker approvals say how to act, the button path stays clean');
+}
+
 (async () => {
   await legacyHost();
   await currentHost();
@@ -5642,6 +5824,8 @@ await macHelperDiagnostics();
   await withdrawnOnReturn();
   await mutedSessionsHonoured();
   mutedSessionsUi();
+  await panelCoversConversation();
+  await approvalBodyWhenButtonsImpossible();
   console.log('\nALL SMOKE TESTS PASSED ✔');
   // Exit explicitly: marker-release timers stay armed on purpose (they mirror
   // browser behaviour) and would otherwise hold the loop open.
