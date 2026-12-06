@@ -21,6 +21,11 @@ All notable changes to **dsh-notify-me** are documented here.
 - `smoke/smoke-test.cjs` 新增 `panelCoversConversation()`：假 layout 服务把主槽位切到插件页后，被盖住的审批与完成都要发提醒（`currentHiddenOnly` 与 `donePolicy: smart` 都开着），切回对话后重新安静；断言 `debug().onScreenSession` / `mainPanel` / `currentSession` 三个口径互不串味。
 - 新增 `approvalBodyWhenButtonsImpossible()`：没有 Service Worker 时审批走构造器，正文带提示、`actions` 未定义、`lastToastChannel.channel === "constructor"`、`displayMode === "browser"`，切英文后提示跟着变；桥接可用时审批走 `showNotification` 带两个按钮、正文不带提示、通道记 `sw-actions`；桥接可用但 worker 拒收时，兜底到构造器的那条正文同样带提示。
 
+### 文档
+
+- 四份 README（`README.md` 与 `docs/README.{en,zh-TW,ru}.md`）：提醒时机补上「侧栏切到插件页后按不在眼前处理」与「按钮画不出来时正文补一句」，`debug()` 字段表补 `onScreenSession` / `mainPanel` / `lastToastChannel` / `displayMode`。
+- 致谢区加入 [@glvaper](https://github.com/glvaper)（#80，头像 `docs/contributors/glvaper.png` 48×48），[dawn2766](https://github.com/dawn2766) 那一行补上 #79；#76–#78 的「未发布」改为 1.28.8。
+
 ## [1.28.8] — 2026-12-04
 
 Windows 上点通知会弹出命令行窗口，跳转也慢（[#76](https://github.com/chromoany/dsh-notify-me/issues/76)、[#77](https://github.com/chromoany/dsh-notify-me/issues/77)，报告 [msTemp001](https://github.com/msTemp001)、[dawn2766](https://github.com/dawn2766)）：1.28.6 起点击一律由 DCOM 拉起 COM 激活器，而 PowerShell 是控制台程序，那条路径总会分配一个控制台；默认终端是 Windows Terminal 时这个控制台成为一个可见的 Terminal 标签，还要等约 1.2 秒的 PowerShell 冷启动。两个现象同源。

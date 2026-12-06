@@ -90,7 +90,7 @@ Web 用户可再测审批按钮，通知上会带「同意 / 拒绝」。Windows
 window.__dshNotifyMe.test("done")        // 「完成」示例
 window.__dshNotifyMe.test("attention")   // 「需要你」示例
 window.__dshNotifyMe.test("approval")    // Web 桥可用、或 Windows 桌面宿主原生 Toast 时带「同意 / 拒绝」按钮；macOS 桌面与无桥环境只发普通通知
-window.__dshNotifyMe.debug()             // 桥接看 bridge（active = 按钮可用）、抬窗通道 raiseChannel、最近一次尝试 raiseLast、平台拒发原文 lastToastReject、设置是否真存下来 configStored、宿主协调看 hostBridge、原生通道看 macNative / macNativeLast、winNative / winNativeLast；切回页面后收通知看 toastsLive / toastsWithdrawn / lastToastWithdrawAt（还挂着几条 / 累计收起几条 / 最后一次的时间）
+window.__dshNotifyMe.debug()             // 桥接看 bridge（active = 按钮可用）、抬窗通道 raiseChannel、最近一次尝试 raiseLast、平台拒发原文 lastToastReject、设置是否真存下来 configStored、宿主协调看 hostBridge、原生通道看 macNative / macNativeLast、winNative / winNativeLast；切回页面后收通知看 toastsLive / toastsWithdrawn / lastToastWithdrawAt（还挂着几条 / 累计收起几条 / 最后一次的时间）；1.28.9 起还有 onScreenSession（眼前是哪个对话，被侧栏页盖住时是 null）、mainPanel（盖住它的是哪个页）、lastToastChannel（最近一条通知走的通道：sw-actions / constructor / worker / refused / 原生通道）与 displayMode（standalone = 装成应用后的窗口）
 ```
 
 </details>
@@ -114,6 +114,10 @@ dsh-notify-me 把「监督」和「守在屏幕前」解耦：只在真的出现
 | ✅ 回复完成 | 页面隐藏 / 后台时提醒（可选「仅当前对话静默」或「总是提醒」） |
 
 **需要你操作**包括审批请求、方案待确认（plan review）和提问（`ask_user_question`）。带按钮的快捷裁决在 Web 与 Windows 桌面端可用（Windows 由宿主发原生 Toast），macOS 桌面端与没有 Service Worker 的页面点通知回到对话里裁决（见[已知限制](#已知限制)）。
+
+拿不到带按钮的通道时（装成应用后的窗口、Service Worker 没能注册等），1.28.9 起审批通知的正文末尾会补一句「（点开通知回到对话里裁决）」，点开仍回到对应对话；有真按钮的通道不加这句。
+
+侧栏切到插件页这类页面时，对话不再算「在你眼前」：提醒照常发，「当前对话不弹通知」也不再压它。宿主在这种状态下不会点亮列表里的完成未读绿点——那份标记由宿主的 `isMain` 判定写，插件改不了（[#79](https://github.com/chromoany/dsh-notify-me/issues/79)）。
 
 **回复完成**也覆盖后台会话；完成但还没看时，标题带 `✅ 回复完成 ·` 标记，打开对应会话即撤。标题标记不受提醒策略限制。
 
@@ -566,6 +570,7 @@ npm pack --dry-run               # 预览发布包
 <a href="https://github.com/msTemp001"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/msTemp001.png" width="40" height="40" alt="@msTemp001" title="msTemp001"></a>
 <a href="https://github.com/dawn2766"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/dawn2766.png" width="40" height="40" alt="@dawn2766" title="dawn2766"></a>
 <a href="https://github.com/wpz1212ccl"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/wpz1212ccl.png" width="40" height="40" alt="@wpz1212ccl" title="wpz1212ccl"></a>
+<a href="https://github.com/glvaper"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/glvaper.png" width="40" height="40" alt="@glvaper" title="glvaper"></a>
 
 <details>
 <summary>展开</summary>
@@ -619,9 +624,10 @@ npm pack --dry-run               # 预览发布包
 | [@abworks-dev](https://github.com/abworks-dev) | [#73](https://github.com/chromoany/dsh-notify-me/issues/73)：默认安装下页面每 60 秒一次的 `host-bridge` 探测在 DevTools 里刷出一条 404 的报障，提议关闭时回无正文 204（1.28.5 修复） |
 | [@baolang00](https://github.com/baolang00) | [#74](https://github.com/chromoany/dsh-notify-me/issues/74)：Windows 11 23H2（22631）上审批 Toast 按钮点了没反应的报障，附事件日志、动作目录与改动前后的对照实测，把问题定位到 build 分流本身（1.28.6 修复） |
 | [@lhy1111](https://github.com/lhy1111) | [#75](https://github.com/chromoany/dsh-notify-me/issues/75)：macOS「镜像或共享屏幕」下通知被系统整体静音的诊断——`usernoted` 有投递记录、`donotdisturbd` 判 `suppressed` 且原因 `display shared`，附 356 条与 91 条的前后对照；以及助手编译晚于宿主启动时永远认不出、`lsregister` 从未执行的定位（1.28.7 修复） |
-| [@msTemp001](https://github.com/msTemp001) | [#76](https://github.com/chromoany/dsh-notify-me/issues/76)：Win11 默认终端为 Windows Terminal 时，每次带按钮的通知都留下一个可见 PowerShell 窗口的报障，两台机器上的对照实测（WT 下 `MainWindowHandle` 非 0、conhost 下为 0），把根因指到 `-WindowStyle Hidden` 够不着 Terminal 委派；并实测 `conhost --headless` 会吞掉 stdout/stderr，只能用在不出 stdio 的进程上（未发布） |
-| [@dawn2766](https://github.com/dawn2766) | [#77](https://github.com/chromoany/dsh-notify-me/issues/77)：点通知弹命令行窗口、跳转过慢的报障与「一周前还没有」的回归时间点，指向 1.28.6 引入的 COM 激活器路径（未发布） |
-| [@wpz1212ccl](https://github.com/wpz1212ccl) | [#78](https://github.com/chromoany/dsh-notify-me/pull/78)：按真实点击路径测出激活器冷启动 1247–1469 ms、预热命中 19 ms 的对照，提出「发 Toast 前用 `windowsHide` 预热同一 CLSID 服务器」并给出补丁；本仓库据此自研（`conhost --headless` 加原生抬窗 helper），未合并（未发布） |
+| [@msTemp001](https://github.com/msTemp001) | [#76](https://github.com/chromoany/dsh-notify-me/issues/76)：Win11 默认终端为 Windows Terminal 时，每次带按钮的通知都留下一个可见 PowerShell 窗口的报障，两台机器上的对照实测（WT 下 `MainWindowHandle` 非 0、conhost 下为 0），把根因指到 `-WindowStyle Hidden` 够不着 Terminal 委派；并实测 `conhost --headless` 会吞掉 stdout/stderr，只能用在不出 stdio 的进程上（1.28.8） |
+| [@dawn2766](https://github.com/dawn2766) | [#77](https://github.com/chromoany/dsh-notify-me/issues/77)：点通知弹命令行窗口、跳转过慢的报障与「一周前还没有」的回归时间点，指向 1.28.6 引入的 COM 激活器路径（1.28.8）；[#79](https://github.com/chromoany/dsh-notify-me/issues/79)：开着「当前对话不弹通知」时，侧栏切到插件页后提醒全断的复现，以及宿主 `mainView` 持有关系的定位（1.28.9 修复） |
+| [@wpz1212ccl](https://github.com/wpz1212ccl) | [#78](https://github.com/chromoany/dsh-notify-me/pull/78)：按真实点击路径测出激活器冷启动 1247–1469 ms、预热命中 19 ms 的对照，提出「发 Toast 前用 `windowsHide` 预热同一 CLSID 服务器」并给出补丁；本仓库据此自研（`conhost --headless` 加原生抬窗 helper），未合并（1.28.8） |
+| [@glvaper](https://github.com/glvaper) | [#80](https://github.com/chromoany/dsh-notify-me/issues/80)：Edge 装成应用（PWA）后审批通知没有「同意 / 拒绝」的报障，附 Windows / Edge / DSH 版本与「标签页正常、安装后消失」的对照，并主动提出帮忙验证分支（1.28.9 修复） |
 
 </details>
 
