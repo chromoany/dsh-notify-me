@@ -41,7 +41,7 @@ A notification plugin for DSH Web / Desktop, so you can afford to keep full acce
 
 ![The Notify me settings page: header, how you get told, when to alert, muted sessions, try it, and the collapsed Advanced block](https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/screenshots/settings-en.png)
 
-Just the plugin's own panel (the real component, on the same dark theme as the host), without the DSH navigation sidebar; row explanations only appear once the pointer rests on the title text, which is why only the titles show here. (Captured on 1.24.0: 1.25.0 added a badge row under "when to alert" and a fourth test button.)
+Just the plugin's own panel (the real component, on the same dark theme as the host), without the DSH navigation sidebar; row explanations only appear once the pointer rests on the title text, which is why only the titles show here. (Captured on 1.28.10.)
 
 </details>
 
