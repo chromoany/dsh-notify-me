@@ -5774,6 +5774,79 @@ async function approvalBodyWhenButtonsImpossible() {
   assert(String(n3.config.body).indexOf('点开通知回到对话里裁决') !== -1,
     'the fallback after a refusing worker says how to act too, got ' + JSON.stringify(n3.config.body));
 
+  // 4) installed window (display-mode: standalone) that does draw the buttons:
+  //    the body still says how to act, because we cannot prove the platform
+  //    rendered them — issue #82 reported an installed Edge window without any
+  const standalone = bootBundle({
+    withNotification: true,
+    extend(sandbox, windowStub) {
+      sandbox.matchMedia = (q) => ({ matches: /standalone/.test(String(q)) });
+      sandbox.navigator = { serviceWorker: serviceWorkerStub };
+      windowStub.__DSH_BOOT__ = { entries: [{ id: 'dsh-notify-me', url: '/plugins/??dsh-notify-me/client.js&rev=ggg' }] };
+    },
+  });
+  const hostStand = buildHost({ withSessionStatus: true });
+  standalone.mod.apply(hostStand.ctx);
+  standalone.win.__dshNotifyMe.setConfig({
+    sound: false, language: 'zh', enabled: true, quickActions: true, idleMinutes: 0,
+    currentHiddenOnly: false, attentionHiddenOnly: false,
+  });
+  await sleep(20);
+  hostStand.setList({ ids: ['s1'], byId: { s1: { displayTitle: '主线', retainedBy: { mainView: 1 } } }, phase: 'ready' });
+  hostStand.notifyList();
+  hostStand.setStatus(new Map([['s1', statusRow(answerableApproval('a:hint5', null, answers))]]));
+  hostStand.notifyStatus();
+  assert(standalone.win.__dshNotifyMe.debug().displayMode === 'standalone',
+    'the installed window is detected, got ' + standalone.win.__dshNotifyMe.debug().displayMode);
+  assert(shown.length === 2, 'the installed window still gets the button channel, got ' + shown.length);
+  assert(String(shown[1].opts.body).indexOf('点开通知回到对话里裁决') !== -1,
+    'an installed window announces what to do even when buttons went out, got ' + JSON.stringify(shown[1].opts.body));
+
+  // 5) the worker registration failed at boot (issue #82): the first approval
+  //    that needs it retries once, so the next approval in that same window
+  //    comes back with its buttons instead of staying broken until a reload
+  let registerCalls = 0;
+  const flakySw = {
+    register() {
+      registerCalls += 1;
+      if (registerCalls === 1) return Promise.reject(new Error('no worker yet'));
+      return Promise.resolve({
+        active: {},
+        showNotification(title, opts) { shown.push({ title, opts }); },
+        getNotifications() { return []; },
+      });
+    },
+    addEventListener() {},
+  };
+  const retry = bootBundle({
+    withNotification: true,
+    extend(sandbox, windowStub) {
+      sandbox.navigator = { serviceWorker: flakySw };
+      windowStub.__DSH_BOOT__ = { entries: [{ id: 'dsh-notify-me', url: '/plugins/??dsh-notify-me/client.js&rev=hhh' }] };
+    },
+  });
+  const hostRetry = buildHost({ withSessionStatus: true });
+  retry.mod.apply(hostRetry.ctx);
+  retry.win.__dshNotifyMe.setConfig({
+    sound: false, language: 'zh', enabled: true, quickActions: true, idleMinutes: 0,
+    currentHiddenOnly: false, attentionHiddenOnly: false,
+  });
+  await sleep(20);
+  assert(retry.win.__dshNotifyMe.debug().bridge.indexOf('failed') === 0,
+    'the first registration failed, got ' + retry.win.__dshNotifyMe.debug().bridge);
+  hostRetry.setList({ ids: ['s1'], byId: { s1: { displayTitle: '主线', retainedBy: { mainView: 1 } } }, phase: 'ready' });
+  hostRetry.notifyList();
+  hostRetry.setStatus(new Map([['s1', statusRow(answerableApproval('a:hint6', null, answers))]]));
+  hostRetry.notifyStatus();
+  await sleep(20);
+  assert(retry.win.__dshNotifyMe.debug().bridge === 'active',
+    'the approval retried the registration, got ' + retry.win.__dshNotifyMe.debug().bridge);
+  const before = shown.length;
+  hostRetry.setStatus(new Map([['s1', statusRow(answerableApproval('a:hint7', null, answers))]]));
+  hostRetry.notifyStatus();
+  assert(shown.length === before + 1 && shown[shown.length - 1].opts.actions.length === 2,
+    'the next approval in that window carries its buttons again');
+
   console.log('buttonless-hint OK: constructor/worker approvals say how to act, the button path stays clean');
 }
 

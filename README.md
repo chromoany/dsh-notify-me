@@ -115,7 +115,7 @@ dsh-notify-me 把「监督」和「守在屏幕前」解耦：只在真的出现
 
 **需要你操作**包括审批请求、方案待确认（plan review）和提问（`ask_user_question`）。带按钮的快捷裁决在 Web 与 Windows 桌面端可用（Windows 由宿主发原生 Toast），macOS 桌面端与没有 Service Worker 的页面点通知回到对话里裁决（见[已知限制](#已知限制)）。
 
-拿不到带按钮的通道时（装成应用后的窗口、Service Worker 没能注册等），1.28.9 起审批通知的正文末尾会补一句「（点开通知回到对话里裁决）」，点开仍回到对应对话；有真按钮的通道不加这句。
+拿不到带按钮的通道时（Service Worker 没能注册等），1.28.9 起审批通知的正文末尾会补一句「（点开通知回到对话里裁决）」，点开仍回到对应对话；有真按钮的通道不加这句。装成应用的窗口（PWA）里这条提示一律加上——那里回退注册失败过一次就整场没有按钮（1.28.10 起会在第一条审批时重试一次），而且平台是否真的画出按钮没法确认。
 
 侧栏切到插件页这类页面时，对话不再算「在你眼前」：提醒照常发，「当前对话不弹通知」也不再压它。宿主在这种状态下不会点亮列表里的完成未读绿点——那份标记由宿主的 `isMain` 判定写，插件改不了（[#79](https://github.com/chromoany/dsh-notify-me/issues/79)）。
 
@@ -627,7 +627,7 @@ npm pack --dry-run               # 预览发布包
 | [@msTemp001](https://github.com/msTemp001) | [#76](https://github.com/chromoany/dsh-notify-me/issues/76)：Win11 默认终端为 Windows Terminal 时，每次带按钮的通知都留下一个可见 PowerShell 窗口的报障，两台机器上的对照实测（WT 下 `MainWindowHandle` 非 0、conhost 下为 0），把根因指到 `-WindowStyle Hidden` 够不着 Terminal 委派；并实测 `conhost --headless` 会吞掉 stdout/stderr，只能用在不出 stdio 的进程上（1.28.8） |
 | [@dawn2766](https://github.com/dawn2766) | [#77](https://github.com/chromoany/dsh-notify-me/issues/77)：点通知弹命令行窗口、跳转过慢的报障与「一周前还没有」的回归时间点，指向 1.28.6 引入的 COM 激活器路径（1.28.8）；[#79](https://github.com/chromoany/dsh-notify-me/issues/79)：开着「当前对话不弹通知」时，侧栏切到插件页后提醒全断的复现，以及宿主 `mainView` 持有关系的定位（1.28.9 修复） |
 | [@wpz1212ccl](https://github.com/wpz1212ccl) | [#78](https://github.com/chromoany/dsh-notify-me/pull/78)：按真实点击路径测出激活器冷启动 1247–1469 ms、预热命中 19 ms 的对照，提出「发 Toast 前用 `windowsHide` 预热同一 CLSID 服务器」并给出补丁；本仓库据此自研（`conhost --headless` 加原生抬窗 helper），未合并（1.28.8） |
-| [@glvaper](https://github.com/glvaper) | [#80](https://github.com/chromoany/dsh-notify-me/issues/80)：Edge 装成应用（PWA）后审批通知没有「同意 / 拒绝」的报障，附 Windows / Edge / DSH 版本与「标签页正常、安装后消失」的对照，并主动提出帮忙验证分支（1.28.9 修复） |
+| [@glvaper](https://github.com/glvaper) | [#80](https://github.com/chromoany/dsh-notify-me/issues/80)：Edge 装成应用（PWA）后审批通知没有「同意 / 拒绝」的报障，附 Windows / Edge / DSH 版本与「标签页正常、安装后消失」的对照，并主动提出帮忙验证分支（1.28.9 修复）；[#82](https://github.com/chromoany/dsh-notify-me/issues/82)：同样的缺失也出现在 Computer Use 的应用同意上，且 #80 之后同一窗口里仍整场没有按钮——据此定位到注册失败后不再重试（1.28.10 修复） |
 
 </details>
 

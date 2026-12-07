@@ -2,6 +2,25 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.10] — 2026-12-08
+
+装成应用的窗口里审批通知一直没有按钮：`#80` 修完之后同一个现象又在 Computer Use 的应用同意上复现（[#82](https://github.com/chromoany/dsh-notify-me/issues/82)，报告 [glvaper](https://github.com/glvaper)）。这次没去问报告人要数据，直接沿注册路径查——Service Worker 注册在启动时失败一次就再也不重试，那个窗口整场都只能走没有按钮的通道。
+
+### 修复
+
+- **装成应用的窗口里注册失败一次，按钮就整场不来**（[#82](https://github.com/chromoany/dsh-notify-me/issues/82)）：`ensureActionBridge()` 只在页面启动时注册一次，失败后记成 `failed: …` 就再也不尝试。PWA 冷启动那一下失败，之后每条审批都落到构造器通道，而同一审批在标签页里有按钮。现在第一条需要按钮的审批会先重试一次注册（`retryActionBridge()`，一个窗口只试一次），成功则后续审批恢复按钮。
+- **装成应用的窗口里，审批正文一律带上「（点开通知回到对话里裁决）」**：本地没法确认 Edge 在安装后的窗口里到底画不画 `actions`（这台机器的通知被系统静音，UI Automation 连一个 toast 都抓不到），所以宁可多说一句，也不让通知看起来是坏的。标签页里走按钮通道时正文不加。
+- `debug()` 新增 `bridgeRetried`：这次窗口是否已经为失败的注册重试过。
+
+### 测试
+
+- `approvalBodyWhenButtonsImpossible()` 补两个用例：`display-mode: standalone` 时即使按钮通道可用，正文也带提示、`debug().displayMode === "standalone"`；启动注册失败后来了审批，注册被重试一次，下一条审批恢复 `showNotification` 的两个按钮。
+
+### 文档
+
+- 四份 README 的「提醒方式」改写「装成应用的窗口」那一段：注册失败重试一次、那里一律加提示。
+- 致谢表 [@glvaper](https://github.com/glvaper) 那一行补上 #82。
+
 ## [1.28.9] — 2026-12-06
 
 侧边栏里的插件页盖住对话时，提醒反而全被吞掉（[#79](https://github.com/chromoany/dsh-notify-me/issues/79)，报告 [dawn2766](https://github.com/dawn2766)），以及页面拿不到按钮时，审批通知不肯说清该怎么办（[#80](https://github.com/chromoany/dsh-notify-me/issues/80)，报告 [glvaper](https://github.com/glvaper)）。两个现象同源的一半在宿主那边，插件这边能改的是「谁算在屏幕上」与「说不说出下一步」。
