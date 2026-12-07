@@ -90,7 +90,7 @@ Web 使用者可再測核准按鈕，通知上會帶「同意 / 拒絕」。Wind
 window.__dshNotifyMe.test("done")        // 「完成」範例
 window.__dshNotifyMe.test("attention")   // 「需要你」範例
 window.__dshNotifyMe.test("approval")    // Web 橋可用、或 Windows 桌面宿主原生 Toast 時帶「同意 / 拒絕」按鈕；macOS 桌面與無橋環境只發普通通知
-window.__dshNotifyMe.debug()             // 橋接看 bridge（active = 按鈕可用）、抬窗通道 raiseChannel、最近一次嘗試 raiseLast、平臺拒發原文 lastToastReject、設定是否真存下來 configStored、宿主協調看 hostBridge、原生通道看 macNative / macNativeLast、winNative / winNativeLast；切回頁面後收通知看 toastsLive / toastsWithdrawn / lastToastWithdrawAt（還掛著幾條 / 累計收起幾條 / 最後一次的時間）；1.28.9 起還有 onScreenSession（眼前是哪個對話，被側欄頁蓋住時是 null）、mainPanel（蓋住它的是哪個頁）、lastToastChannel（最近一條通知走的通道：sw-actions / constructor / worker / refused / 原生）與 displayMode（standalone = 裝成應用後的視窗）
+window.__dshNotifyMe.debug()             // 橋接看 bridge（active = 按鈕可用）、抬窗通道 raiseChannel、最近一次嘗試 raiseLast、平臺拒發原文 lastToastReject、設定是否真存下來 configStored、宿主協調看 hostBridge、原生通道看 macNative / macNativeLast、winNative / winNativeLast；切回頁面後收通知看 toastsLive / toastsWithdrawn / lastToastWithdrawAt（還掛著幾條 / 累計收起幾條 / 最後一次的時間）；1.28.9 起還有 onScreenSession（眼前是哪個對話，被側欄頁蓋住時是 null）、mainPanel（蓋住它的是哪個頁）、lastToastChannel（最近一條通知走的通道：sw-actions / constructor / worker / refused / 原生）與 displayMode（standalone = 裝成應用後的視窗）、bridgeRetried（這個視窗有沒有為失敗的註冊重試過一次）
 ```
 
 </details>
@@ -482,6 +482,7 @@ Windows 的啟用順序是實的：已經在前台就什麼都不做（最常見
 **平臺差異**
 
 - 快速裁決按鈕要 Service Worker：`http://127.0.0.1`、`https` 可用，`http://192.168.x.x` 這類區域網路位址不行；**桌面端（`dsh-app://`）已實測無法註冊 Service Worker**（宿主未開放 `allowServiceWorkers` 特權）。因此 Windows 桌面端的核准按鈕改由宿主發原生 Toast（見 [Windows 桌面端怎麼發出帶按鈕的通知](#windows-桌面端怎麼發出帶按鈕的通知)），macOS 桌面端仍無按鈕、點通知回對話裁決。宿主不渲染通知按鈕時，`debug()` 的 `bridge` 欄位會說明原因，其餘功能不受影響。
+- **裝成應用的視窗裡按鈕可能不出現**：把頁面裝成應用（Edge 的 PWA）後，核准通知的按鈕不一定畫得出來。Service Worker 的註冊只要在冷啟動時失敗一次，這個視窗之後的核准就都會落到沒有按鈕的頁面通知上（1.28.10 起第一條需要按鈕的核准會重試一次註冊）；註冊成功也仍無法從頁面確認平臺是否真的把 `actions` 畫出來。所以裝成應用的視窗裡核准正文一律補「（點開通知回到對話裡裁決）」，分頁裡有真按鈕時正文不變。`debug()` 的 `bridge` / `bridgeRetried` / `lastToastChannel` / `displayMode` 能分清是哪一種。
 - **Windows 上只有一條啟用路線**：不論 build 多少，按鈕與正文點選都進 AUMID 掛的 COM 啟用器，再落到同一個動作目錄、同一套 token 與 `decidePending()`（見 [Windows 桌面端怎麼發出帶按鈕的通知](#windows-桌面端怎麼發出帶按鈕的通知)）。`debug()` 的 `winNative` 會說明這條通道目前可不可用。
 - **預熱沒趕上時會慢一點，但不會再露窗**：宿主預熱了啟用器，點選是十幾毫秒；預熱進程被殺、還沒就緒（宿主剛起就點了通知）、或註冊被拒時，點選退回登錄檔裡那條 `LocalServer32` 命令，由系統拉起 conhost + PowerShell，這一次要等約 0.85–0.95 秒的冷啟動，但同樣不出現主控台視窗（`conhost --headless`，[#76](https://github.com/chromoany/dsh-notify-me/issues/76)）。宿主還在時，發過通知後預熱進程會駐留至多 10 分鐘（沒有新點選就結束）；宿主一結束或崩潰，預熱副本立刻結束，只有登錄檔兜底起的那份沒有宿主可跟，靠 10 分鐘自退。駐留這件事是「點選不彈窗」與 [#71](https://github.com/chromoany/dsh-notify-me/issues/71)「不要留常駐 PowerShell」之間的折中。抬窗在沒有 .NET Framework 編譯器的機器上退回 PowerShell 指令碼，比編譯出的 helper 慢 0.4–1 秒，功能不受影響。
 - Windows 的系統通知標籤上限 64 字元，而 Chromium 交給平臺的是 `n#<origin>#<tag>` 整串——桌面頁面 `dsh-app://app` 一項就佔去 16 個。插件按目前 `location.origin` 算剩餘預算，超長時保留可讀字首、尾部換成短雜湊，所以 `debug()` 裡看到的標籤可能被截短；平臺仍然拒發時，原文記在 `debug().lastToastReject`，設定頁的測試按鈕也會如實報出來，不再「提示已傳送但什麼都沒彈」。
