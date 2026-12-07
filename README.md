@@ -10,7 +10,6 @@
 
 [![npm version](https://img.shields.io/npm/v/dsh-notify-me?style=flat-square&label=npm&color=cb3837)](https://www.npmjs.com/package/dsh-notify-me)
 [![npm downloads](https://img.shields.io/npm/dm/dsh-notify-me?style=flat-square&label=downloads%2Fmonth&color=1F883D)](https://www.npmjs.com/package/dsh-notify-me)
-[![npm total downloads](https://img.shields.io/npm/dt/dsh-notify-me?style=flat-square&label=total%20downloads&color=1F883D)](https://www.npmjs.com/package/dsh-notify-me)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![test](https://github.com/chromoany/dsh-notify-me/actions/workflows/test.yml/badge.svg)](https://github.com/chromoany/dsh-notify-me/actions/workflows/test.yml)
 [![DSH Web and Desktop](https://img.shields.io/badge/DSH-Web%20%7C%20Desktop-blue?style=flat-square)](#安装)
@@ -20,7 +19,7 @@
 
 </div>
 
-[效果预览](#效果预览) · [安装](#安装) · [配置](#在-dsh-设置里改配置) · [兼容性](#兼容性) · [已知限制](#已知限制) · [更新日志](CHANGELOG.md)
+[效果预览](#效果预览) · [安装](#安装) · [首次验证](#首次验证) · [提醒时机](#提醒时机) · [配置](#在-dsh-设置里改配置) · [提醒渠道](#提醒渠道) · [兼容性](#兼容性) · [已知限制](#已知限制) · [更新日志](CHANGELOG.md)
 
 DSH Web / Desktop 的通知插件，让你敢不开完整访问，也不必一直守着页面。
 
@@ -28,8 +27,6 @@ DSH Web / Desktop 的通知插件，让你敢不开完整访问，也不必一�
 - **后台回复完成时**：及时回来查看结果，点击通知可回到对应对话；提醒时机可选「仅后台 / 仅当前对话静默 / 总是提醒」。
 - **人走开但窗口没走**：窗口留在最前台、人却离开座位，超过 3 分钟没有输入也算离开，该提醒的照常提醒；收到的那条通知不会在你回来之前自己消失，一回到页面（点任务栏、Alt+Tab、点通知都算）就收起（想让它在回到页面后继续留着，打开「回到页面也保留提醒」）。
 - **离开电脑时**：可选转发到 Discord、Bark、Gotify、飞书群机器人、Server酱、WxPusher、Telegram 或自己的 Webhook。
-- **拿手机看 DSH Web 时**：Android Chrome 不支持页面的 `new Notification()`（抛 `Illegal constructor`），插件自动改用页面自带的 Service Worker 发通知，点通知回对应对话；关掉快捷裁决也照样能收到。
-- **五档语言**：跟随界面 / 简体中文 / 繁體中文 / English / Русский——通知文字、`🔔 …` 标题标记与设置界面按同一档切换（宿主本身没有繁體与俄语语言包，这两档都由插件自带）。跟随界面时，界面语言若是插件没有语言包的（`ja`、`de` 之类），按英文给通知。
 - **不用盯着侧栏**：任务栏 / Dock 图标带角标，显示还有几个对话在等你（默认开）；打开对话、答掉等待或把它静音，数字就自己降下去，平台没有角标接口时不画。
 - **连页面都关掉时**：可选让宿主进程兜底——页面不在时宿主继续把「需要你操作」「回复完成」推到你的网关；也可以只开同源中继，让页面够到要认证的网关。两项默认关，配置写在 profile 的 patch 层（见[页面关闭后：宿主侧兜底与同源中继](#页面关闭后宿主侧兜底与同源中继)）。
 
@@ -53,6 +50,8 @@ DSH Web / Desktop 的通知插件，让你敢不开完整访问，也不必一�
 > 页面或桌面应用需保持运行（后台 / 最小化可以）；系统通知需要通知权限。审批按钮在 Web 与 Windows 桌面端（Windows 11 / 10）可用，macOS 桌面端与没有 Service Worker 的页面点通知回对话里裁决（见[提醒渠道](#提醒渠道)）。开启宿主侧兜底后，页面关闭仍能收到外部推送——本地通知与审批按钮仍要页面在。
 
 ## 安装
+
+需要 DSH `0.2.0-rc.1` 至 `0.3.0` 之前的宿主（`peerDependencies` 的区间；逐版实测到 `0.2.2-rc.5`，见[兼容性](#兼容性)）。用命令行装需要 Node 18 及以上。
 
 ### DSH Web
 
@@ -90,7 +89,10 @@ Web 用户可再测审批按钮，通知上会带「同意 / 拒绝」。Windows
 window.__dshNotifyMe.test("done")        // 「完成」示例
 window.__dshNotifyMe.test("attention")   // 「需要你」示例
 window.__dshNotifyMe.test("approval")    // Web 桥可用、或 Windows 桌面宿主原生 Toast 时带「同意 / 拒绝」按钮；macOS 桌面与无桥环境只发普通通知
-window.__dshNotifyMe.debug()             // 桥接看 bridge（active = 按钮可用）、抬窗通道 raiseChannel、最近一次尝试 raiseLast、平台拒发原文 lastToastReject、设置是否真存下来 configStored、宿主协调看 hostBridge、原生通道看 macNative / macNativeLast、winNative / winNativeLast；切回页面后收通知看 toastsLive / toastsWithdrawn / lastToastWithdrawAt（还挂着几条 / 累计收起几条 / 最后一次的时间）；1.28.9 起还有 onScreenSession（眼前是哪个对话，被侧栏页盖住时是 null）、mainPanel（盖住它的是哪个页）、lastToastChannel（最近一条通知走的通道：sw-actions / constructor / worker / refused / 原生通道）与 displayMode（standalone = 装成应用后的窗口）、bridgeRetried（这个窗口有没有为失败的注册重试过一次）
+window.__dshNotifyMe.debug()             // 通道：bridge（active = 按钮可用）、lastToastChannel（sw-actions / constructor / worker / refused / 原生）、lastToastReject（平台拒发原文）、displayMode（standalone = 装成应用后的窗口）、bridgeRetried（注册重试过没有）
+                                         // 平台：raiseChannel / raiseLast（抬窗）、winNative / winNativeLast、macNative / macNativeLast、hostBridge、configStored
+                                         // 眼前：onScreenSession（被侧栏页盖住时 null）、mainPanel（盖住它的是哪个页）
+                                         // 通知去留：toastsLive / toastsWithdrawn / lastToastWithdrawAt（还挂着几条 / 累计收起几条 / 最后一次的时间）
 ```
 
 </details>
@@ -113,9 +115,9 @@ dsh-notify-me 把「监督」和「守在屏幕前」解耦：只在真的出现
 | 🔔 需要你操作 | 页面可见也提醒；当前对话只留标题标记 |
 | ✅ 回复完成 | 页面隐藏 / 后台时提醒（可选「仅当前对话静默」或「总是提醒」） |
 
-**需要你操作**包括审批请求、方案待确认（plan review）和提问（`ask_user_question`）。带按钮的快捷裁决在 Web 与 Windows 桌面端可用（Windows 由宿主发原生 Toast），macOS 桌面端与没有 Service Worker 的页面点通知回到对话里裁决（见[已知限制](#已知限制)）。
+**需要你操作**包括审批请求、方案待确认（plan review）和提问（`ask_user_question`）。带按钮的快速裁决不是每个渠道都有；点不动按钮时，点通知回到对话里裁决，各渠道的差别见[提醒渠道](#提醒渠道)。
 
-拿不到带按钮的通道时（Service Worker 没能注册等），1.28.9 起审批通知的正文末尾会补一句「（点开通知回到对话里裁决）」，点开仍回到对应对话；有真按钮的通道不加这句。装成应用的窗口（PWA）里这条提示一律加上——那里回退注册失败过一次就整场没有按钮（1.28.10 起会在第一条审批时重试一次），而且平台是否真的画出按钮没法确认。
+拿不到带按钮的通道时（Service Worker 没能注册等），1.28.9 起审批通知的正文末尾会补一句「（点开通知回到对话里裁决）」，点开仍回到对应对话；有真按钮的通道不加这句。装成应用的窗口（PWA）是例外：1.28.10 起即便按钮画得出来也一律补这句——那里冷启动注册失败过一次就整场没有按钮（同一版起，第一条需要按钮的审批会重试一次注册），而平台究竟有没有把按钮画出来，页面侧确认不了。
 
 侧栏切到插件页这类页面时，对话不再算「在你眼前」：提醒照常发，「当前对话不弹通知」也不再压它。宿主在这种状态下不会点亮列表里的完成未读绿点——那份标记由宿主的 `isMain` 判定写，插件改不了（[#79](https://github.com/chromoany/dsh-notify-me/issues/79)）。
 
@@ -133,7 +135,7 @@ dsh-notify-me 把「监督」和「守在屏幕前」解耦：只在真的出现
 
 - **启用提醒** 总开关：关闭后不弹通知、不响提示音，也不改标签页标题；
 - **提示音 / 音量**：开关直接切；音量滑块收在该行里，点一下标题（▸ 变成 ▾）展开。具体播什么由「高级设置 → 音效来源」决定；
-- **审批通知上直接裁决**（默认开）：审批带「同意 / 拒绝」，点一下即完成裁决，不用切回页面。Web 走带按钮的系统通知；Windows 桌面端由宿主发原生 Toast，按钮是真的原生按钮（点击由 AUMID 挂的 COM 激活器接住），1.28.3 起与页内卡片同序（拒绝在左），build 19041 及以上再上红 / 绿两色；macOS 桌面端 `dsh-app://` 注册不了 Service Worker、原生助手也不带按钮，点通知回到对话里裁决。设置页「试一试」下面那行会如实说明当前环境能不能给按钮。
+- **审批通知上直接裁决**（默认开）：审批带「同意 / 拒绝」，点一下即完成裁决，不用切回页面。按钮由谁提供取决于渠道——Web 是带按钮的系统通知，Windows 桌面端是宿主发的原生 Toast，1.28.3 起顺序与页内卡片一致（拒绝在左）；macOS 桌面端注册不了 Service Worker，点通知回到对话里裁决。设置页「试一试」下面那行会如实说明当前环境能不能给按钮。
 
 ### 什么时候提醒
 

@@ -10,7 +10,6 @@
 
 [![npm version](https://img.shields.io/npm/v/dsh-notify-me?style=flat-square&label=npm&color=cb3837)](https://www.npmjs.com/package/dsh-notify-me)
 [![npm downloads](https://img.shields.io/npm/dm/dsh-notify-me?style=flat-square&label=downloads%2Fmonth&color=1F883D)](https://www.npmjs.com/package/dsh-notify-me)
-[![npm total downloads](https://img.shields.io/npm/dt/dsh-notify-me?style=flat-square&label=total%20downloads&color=1F883D)](https://www.npmjs.com/package/dsh-notify-me)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](../LICENSE)
 [![test](https://github.com/chromoany/dsh-notify-me/actions/workflows/test.yml/badge.svg)](https://github.com/chromoany/dsh-notify-me/actions/workflows/test.yml)
 [![DSH Web and Desktop](https://img.shields.io/badge/DSH-Web%20%7C%20Desktop-blue?style=flat-square)](#installation)
@@ -20,7 +19,7 @@
 
 </div>
 
-[Preview](#ui-preview) · [Install](#installation) · [Settings](#configure-it-from-dsh-settings) · [Compatibility](#compatibility) · [Known limitations](#known-limitations) · [Changelog](../CHANGELOG.md)
+[Preview](#ui-preview) · [Install](#installation) · [First-use check](#first-use-check) · [What it alerts about](#what-it-alerts-about) · [Settings](#configure-it-from-dsh-settings) · [Alert channels](#alert-channels) · [Compatibility](#compatibility) · [Known limitations](#known-limitations) · [Changelog](../CHANGELOG.md)
 
 A notification plugin for DSH Web / Desktop, so you can afford to keep full access off without watching the page all day.
 
@@ -28,8 +27,6 @@ A notification plugin for DSH Web / Desktop, so you can afford to keep full acce
 - **When a background reply finishes:** come back for the result; clicking the notification returns to that conversation. Pick "background only", "quiet for the open one", or "always".
 - **When you walk off but the window stays in front:** over 3 minutes without input counts as away, and the alert still fires as usual; the toast that arrived does not clear itself before you come back, and is withdrawn the moment you are back at the page (taskbar, Alt-Tab or the toast itself) — turn on "keep alerts when you come back" to let it wait there instead.
 - **When you leave your computer:** optionally forward alerts to Discord, Bark, Gotify, Feishu group bots, ServerChan, WxPusher, Telegram, or your own webhook.
-- **When you read DSH Web on a phone:** Android Chrome refuses the page's `new Notification()` (`Illegal constructor`), so the plugin switches to the page's own Service Worker instead — the toast still lands in the notification shade and clicking it returns to that conversation, with or without quick decisions.
-- **Five languages:** follow the UI / Simplified Chinese / Traditional Chinese / English / Russian — the alert copy, the `🔔 …` title marker and the Settings page all switch together (the host ships no Traditional or Russian pack, so those two come from the plugin). Following the UI, a language the plugin has no pack for (Japanese, German, …) reads English.
 - **Without watching the sidebar:** a taskbar or Dock badge shows how many conversations are waiting for you (on by default); opening one, answering the wait or muting it drops the number, and platforms without the badge API draw nothing.
 - **When you close the page entirely:** optional host-side fallback — with no page open the host process keeps pushing "needs you" / "reply finished" to your gateway; or turn on just the same-origin relay so the page can reach an authenticated gateway. Both are off by default and configured in the profile's patch layer (see [After the page closes: host-side fallback and the same-origin relay](#after-the-page-closes-host-side-fallback-and-the-same-origin-relay)).
 
@@ -53,6 +50,8 @@ Just the plugin's own panel (the real component, on the same dark theme as the h
 > The page or desktop app has to stay running (background / minimized is fine); system notifications need notification permission. Approval buttons work on Web and Windows Desktop (Windows 11 / 10); macOS Desktop and pages without a Service Worker get a plain notification — click it and decide in the conversation (see [Alert channels](#alert-channels)). With host-side fallback enabled you still get external push once the page is closed — local toasts and the approval buttons still need the page.
 
 ## Installation
+
+Needs a DSH host from `0.2.0-rc.1` up to, but not including, `0.3.0` — that is the `peerDependencies` range, and every release up to `0.2.2-rc.5` has been tested ([Compatibility](#compatibility)). Installing from the command line needs Node 18 or newer.
 
 ### DSH Web
 
@@ -90,7 +89,10 @@ In environments with DevTools, you can also run:
 window.__dshNotifyMe.test("done")        // "reply finished" sample
 window.__dshNotifyMe.test("attention")   // "needs you" sample
 window.__dshNotifyMe.test("approval")    // Approve / Reject when the bridge is available (Web) or through the Windows desktop host's native toast; a plain notification otherwise (macOS Desktop, or no Service Worker)
-window.__dshNotifyMe.debug()             // bridge ("active" = buttons work), raiseChannel, the last raise attempt in raiseLast, a refused toast's platform message in lastToastReject, configStored for whether the settings really persisted, hostBridge for host coordination, and the native channels in macNative / macNativeLast and winNative / winNativeLast; after coming back to the page, toastsLive / toastsWithdrawn / lastToastWithdrawAt show what is still tracked, how many were withdrawn, and when that last happened; 1.28.9 adds onScreenSession (which conversation is really in front of you, null while a sidebar page covers it), mainPanel (which page covers it), lastToastChannel (the channel the last toast took: sw-actions / constructor / worker / refused / native), displayMode (standalone = an installed-app window) and bridgeRetried (whether this window already retried the failed registration)
+window.__dshNotifyMe.debug()             // channel: bridge ("active" = buttons work), lastToastChannel (sw-actions / constructor / worker / refused / native), lastToastReject (the platform's refusal), displayMode ("standalone" = installed-app window), bridgeRetried
+                                         // platform: raiseChannel / raiseLast, winNative / winNativeLast, macNative / macNativeLast, hostBridge, configStored
+                                         // what's on screen: onScreenSession (null while a sidebar page covers it), mainPanel (which page covers it)
+                                         // toasts: toastsLive / toastsWithdrawn / lastToastWithdrawAt
 ```
 
 </details>
@@ -113,9 +115,9 @@ dsh-notify-me decouples **supervision** from **sitting in front of the screen**:
 | 🔔 Needs you | Alerts even in the foreground; the conversation on screen keeps only a title marker |
 | ✅ Reply finished | Alerts while the page is hidden / backgrounded (or "quiet for the open one" / "always") |
 
-**Needs you** covers approval requests, plan review, and questions (`ask_user_question`). The approve / reject quick decision works where a notification can carry buttons: Web through the Service Worker bridge, Windows Desktop through the host-posted native toast. macOS Desktop and pages without a Service Worker get a plain notification — click it and decide in the conversation (see [Known limitations](#known-limitations)).
+**Needs you** covers approval requests, plan review, and questions (`ask_user_question`). Buttoned quick decisions are not available on every channel; where they are not, clicking the notification takes you back to the conversation to decide. What each channel can do is in [Alert channels](#alert-channels).
 
-Where a channel cannot carry buttons (a page whose Service Worker never registered, and so on), 1.28.9 appends "(open the notification to decide in the conversation)" to the approval body; clicking it still returns you to that conversation, and channels with real buttons leave the body alone. An installed-app window (PWA) always gets the sentence: there a registration that failed once lost its buttons for the rest of the session (1.28.10 retries once on the first approval), and whether the platform actually drew them cannot be confirmed.
+Where a channel cannot carry buttons (a page whose Service Worker never registered, and so on), 1.28.9 appends "(open the notification to decide in the conversation)" to the approval body; clicking it still returns you to that conversation, and channels with real buttons leave the body alone. An installed-app window (PWA) is the exception: from 1.28.10 the sentence is added there even when the buttons do render — a registration that failed once on a cold start left it button-less for the rest of the session (the same version retries once on the first approval that needs them), and whether the platform actually drew the buttons cannot be confirmed from the page.
 
 Opening a sidebar page such as the plugin manager stops counting as having the conversation in front of you: alerts keep coming, and "current conversation only" no longer suppresses them. The host does not light the list's unread dot in that state; that mark comes from the host's own `isMain` judgement, which the plugin cannot write ([#79](https://github.com/chromoany/dsh-notify-me/issues/79)).
 
@@ -133,7 +135,7 @@ Open **Settings → Notify me**. The page lays out three blocks — how you get 
 
 - **Enable reminders** — master switch: off means no toasts, no sound, and the tab title is left alone;
 - **Sound / Volume** — the switch toggles directly; the volume slider is folded into that row and revealed by clicking the title (▸ becomes ▾). What it actually plays is decided by Advanced → Alert sound source;
-- **Decide approvals from the toast** (on by default) — approvals carry Approve / Reject, one click settles the request without switching back. Web gets a system notification with buttons; Windows Desktop gets a native toast posted by the host, with real native buttons (clicks land in the COM activator the AUMID carries; since 1.28.3 they match the in-page card, Reject on the left, and on Windows builds 19041 and later are tinted red / green); macOS Desktop `dsh-app://` cannot register a Service Worker and its native helper carries no buttons, so there you click the notification and decide in the conversation. The line under "Try it" states truthfully whether the current environment can provide buttons.
+- **Decide approvals from the toast** (on by default) — approvals carry Approve / Reject, one click settles the request without switching back. Who draws the buttons depends on the channel: Web gets a system notification with buttons, Windows Desktop a native toast posted by the host (since 1.28.3 in the same order as the in-page card, Reject on the left); macOS Desktop `dsh-app://` cannot register a Service Worker, so there you click the notification and decide in the conversation. The line under "Try it" states truthfully whether the current environment can provide buttons.
 
 ### When to alert
 
