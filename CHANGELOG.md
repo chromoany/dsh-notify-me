@@ -2,6 +2,26 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.11] — 2026-12-13
+
+DSH 0.3.0 发布后，插件在 `0.3.0-alpha.1` 上装都装不进去，装上之后「回复完成」又静默失效（[#84](https://github.com/chromoany/dsh-notify-me/issues/84)，报告 [Enough1122](https://github.com/Enough1122)）。前者是安装门控，后者是宿主把状态表挪进了新包；两个都落在「接口还在，但路换了」的边界上。
+
+### 变更
+
+- **放行 DSH 0.3.0（`0.3.0-alpha.1` / `0.3.0-rc.1`）**（[#84](https://github.com/chromoany/dsh-notify-me/issues/84)）：宿主 `0.3.0` 起把 `peerDependencies` 当硬门控，按 `includePrerelease` 语义解释范围——`>=0.2.0-rc.1 <0.3.0-0` 不含 `0.3.0-alpha.1`，于是 `dsh plugin add` 直接被拒，报 `requires @deepseek-ai/dsh-client-locale …`。范围补上 `>=0.3.0-0 <0.4.0-0`，`dsh.compatibility.dshReleases` 同步补这两版。
+
+### 修复
+
+- **0.3.0 上「回复完成」提醒与 `✅` 标题标记静默失效**（[#84](https://github.com/chromoany/dsh-notify-me/issues/84)）：0.3.0 把 `sessionStatus` 这张表从 `ui-session` 挪进新包 `@deepseek-ai/dsh-client-ui-session-status`，服务名仍是 `uiSession.sessionStatus`，`ui-session` 里已没有同名属性；插件原来只读 `ctx.uiSession.sessionStatus`，属性不存在时抛错又被 catch 吞掉，`debug().uiSession` 照样报 `bound`、`uiSessionSource` 退回 `pendingInteractions`——看着一切正常，实际完成提醒和标题标记整条关掉。现在 `interactionStore()` 取不到实例属性时，再按服务名 `ctx.get("uiSession.sessionStatus")` 取一次，两条读路径共用同一个函数。
+
+### 测试
+
+- `smoke/smoke-test.cjs` 新增 `splitStatusHost()`：假宿主不再把状态表挂上 `uiSession`，只以 `"uiSession.sessionStatus"` 服务名提供；断言等待提醒、「回复完成」提醒与 `debug().uiSessionSource === "sessionStatus"` 都照常。
+
+### 文档
+
+- 四份 README 与 `docs/compatibility`（简中 / 英 / 俄）：安装前置条件、兼容性徽章、实测名单与形状表补上 0.3.0，并记录 `0.3.0-alpha.1` / `0.3.0-rc.1` 的隔离实测（94 个启动条目、插件在 index 80、bundle 200、`apply` 执行、四条宿主路由应答），以及第三个「换存储或字段名不会报错」的坑。
+
 ## [1.28.10] — 2026-12-08
 
 装成应用的窗口里审批通知一直没有按钮：`#80` 修完之后同一个现象又在 Computer Use 的应用同意上复现（[#82](https://github.com/chromoany/dsh-notify-me/issues/82)，报告 [glvaper](https://github.com/glvaper)）。这次没去问报告人要数据，直接沿注册路径查——Service Worker 注册在启动时失败一次就再也不重试，那个窗口整场都只能走没有按钮的通道。

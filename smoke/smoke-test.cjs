@@ -147,7 +147,10 @@ function bootBundle(opts) {
 //   withSessionStatus— 0.1.6+/0.2 host: uiSession.sessionStatus only, and the
 //                      sessions service has no open() (navigation moved to
 //                      uiWorkspace.openSession, offered by withWorkspace)
-function buildHost({ withUiSession, withSessionStatus, withWorkspace }) {
+//   withSplitStatus  — 0.3.0 host: the table moved out of ui-session into its
+//                      own client plugin and is the `uiSession.sessionStatus`
+//                      service; uiSession itself only carries the pending map
+function buildHost({ withUiSession, withSessionStatus, withSplitStatus, withWorkspace }) {
   const listeners = { list: [], face: [], uiPending: [], status: [] };
   let listState = { ids: [], byId: {}, current: 's1', phase: 'ready' };
   let faceSnap = { sessionId: 's1', running: false, pending: [], nodes: [], partial: null };
@@ -169,7 +172,7 @@ function buildHost({ withUiSession, withSessionStatus, withWorkspace }) {
     }),
   };
   // 0.1.6+ removed sessions.open(id); only the pre-0.1.6 generation has it.
-  if (!withSessionStatus) sessionsFake.open = (id) => { opened.push(id); };
+  if (!withSessionStatus && !withSplitStatus) sessionsFake.open = (id) => { opened.push(id); };
 
   const ctx = {
     sessions: sessionsFake,
@@ -191,6 +194,24 @@ function buildHost({ withUiSession, withSessionStatus, withWorkspace }) {
         subscribe: (fn) => { listeners.status.push(fn); return () => { listeners.status = listeners.status.filter((f) => f !== fn); }; },
       },
     };
+  }
+  if (withSplitStatus) {
+    // 0.3.0 shape: ui-session keeps pendingInteractions, the status table is a
+    // sibling service registered under the dotted name. Reading it off the
+    // uiSession instance would throw without an inject entry, so the plugin
+    // has to ask the registry (ctx.get) for it.
+    const statusService = {
+      getSnapshot: () => statusSnapshot,
+      subscribe: (fn) => { listeners.status.push(fn); return () => { listeners.status = listeners.status.filter((f) => f !== fn); }; },
+    };
+    ctx.uiSession = {
+      pendingInteractions: {
+        getSnapshot: () => uiSnapshot,
+        subscribe: (fn) => { listeners.uiPending.push(fn); return () => { listeners.uiPending = listeners.uiPending.filter((f) => f !== fn); }; },
+      },
+    };
+    ctx['uiSession.sessionStatus'] = statusService;
+    ctx.get = (name) => (name === 'uiSession.sessionStatus' ? statusService : undefined);
   }
   if (withWorkspace) {
     ctx.uiWorkspace = { openSession: (id) => { opened.push(id); } };
@@ -5850,10 +5871,63 @@ async function approvalBodyWhenButtonsImpossible() {
   console.log('buttonless-hint OK: constructor/worker approvals say how to act, the button path stays clean');
 }
 
+// DSH 0.3.0 moved the status table out of `dsh-client-ui-session` into its own
+// client plugin. uiSession no longer owns `sessionStatus`; the table is the
+// `uiSession.sessionStatus` service, readable only through the registry
+// (declaring it in `inject` would hard-gate the whole bundle on one sibling
+// entry — issue #44). Falling back to pendingInteractions there would leave the
+// approval channel working while "回复完成" went silently dead.
+async function splitStatusHost() {
+  console.log('\n— 0.3.0 host (status table split into the uiSession.sessionStatus service) —');
+  const b = bootBundle();
+  const host = buildHost({ withSplitStatus: true, withWorkspace: true });
+  const { mod, win, doc, events, getTitle } = b;
+  const cur = { running: true, displayTitle: '当前会话', retainedBy: { mainView: 1 } };
+  const bg = { running: true, displayTitle: '后台任务', retainedBy: {} };
+
+  mod.apply(host.ctx);
+  win.__dshNotifyMe.onEvent = (kind, payload) => events.push({ kind, ...payload });
+  const bound = win.__dshNotifyMe.debug();
+  assert(bound.uiSession === 'bound', 'watcher bound through the dotted service, got ' + JSON.stringify(bound));
+  assert(bound.uiSessionSource === 'sessionStatus',
+    'the split table is still read as sessionStatus, got ' + bound.uiSessionSource);
+  assert(host.listeners.status.length === 1, 'the split status table is subscribed');
+
+  host.setList({ ids: ['s1', 's2'], byId: { s1: cur, s2: bg }, phase: 'ready' });
+  host.notifyList();
+  doc.hidden = true; doc.visibilityState = 'hidden';
+
+  // 1) an approval still surfaces through the split table
+  host.setStatus(new Map([['s1', statusRow(approval('approval:300'))]]));
+  host.notifyStatus();
+  const att = events.filter((e) => e.kind === 'attention');
+  assert(att.length === 1 && att[0].title === 'DSH · 审批请求',
+    'approval over the split table, got ' + JSON.stringify(att));
+
+  // 2) the level flag rides the same rows: without it the done channel goes dark.
+  //    The 300 ms "same-tick attention owns the moment" gate is real behaviour,
+  //    not something this case is testing, so let it lapse first.
+  await sleep(400);
+  events.length = 0;
+  host.setStatus(new Map([
+    ['s1', statusRow(null, { running: true })],
+    ['s2', statusRow(null, { running: false, completionUnread: true })],
+  ]));
+  host.notifyStatus();
+  const done = events.filter((e) => e.kind === 'done');
+  assert(done.length === 1 && done[0].body === '后台任务',
+    'completionUnread over the split table reports the completion, got ' + JSON.stringify(done));
+  assert(getTitle().indexOf('✅') !== -1, 'the split table still marks the tab');
+
+  for (const c of [...host.cleanups]) c();
+  assert(host.listeners.status.length === 0, 'split status table unsubscribed after dispose');
+}
+
 (async () => {
   await legacyHost();
   await currentHost();
   await modernHost();
+  await splitStatusHost();
   await currentSessionTitle();
   await subagentSessions();
   await completionUnreadChannel();
