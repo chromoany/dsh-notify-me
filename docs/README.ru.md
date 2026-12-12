@@ -14,7 +14,7 @@
 [![test](https://github.com/chromoany/dsh-notify-me/actions/workflows/test.yml/badge.svg)](https://github.com/chromoany/dsh-notify-me/actions/workflows/test.yml)
 [![DSH Web and Desktop](https://img.shields.io/badge/DSH-Web%20%7C%20Desktop-blue?style=flat-square)](#установка)
 [![Package size](https://img.shields.io/npm/unpacked-size/dsh-notify-me?style=flat-square&label=package%20size)](https://www.npmjs.com/package/dsh-notify-me)
-[![DSH Compatibility](https://img.shields.io/badge/DSH-%D0%BF%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%B5%D0%BD%D0%BE%200.2.2--rc.5%20%2F%200.2.1--rc.5-6366f1.svg?style=flat-square)](#совместимость)
+[![DSH Compatibility](https://img.shields.io/badge/DSH-%D0%BF%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%B5%D0%BD%D0%BE%200.3.0--rc.1-6366f1.svg?style=flat-square)](#совместимость)
 [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
 </div>
@@ -51,7 +51,7 @@
 
 ## Установка
 
-Нужен хост DSH от `0.2.0-rc.1` до (не включая) `0.3.0` — это диапазон `peerDependencies`; все выпуски до `0.2.2-rc.5` проверены ([Совместимость](#совместимость)). Для установки из командной строки нужен Node 18 или новее.
+Нужен хост DSH от `0.2.0-rc.1` до (не включая) `0.4.0` — это диапазон `peerDependencies`; все выпуски до `0.3.0-rc.1` проверены ([Совместимость](#совместимость)). Начиная с `0.3.0-rc.1` хранилище состояний доступно только через `ctx.inject`; 1.28.11 сам идёт этим путём, а более ранние версии плагина на этом поколении пользуются лишь резервной таблицей подтверждений. Для установки из командной строки нужен Node 18 или новее.
 
 ### DSH Web
 
@@ -408,7 +408,7 @@ Heartbeat несёт язык, список заглушённых и перек
 
 19 ноября 2026 года на тогдашнем `latest` `0.2.2-rc.5` и на предыдущем `0.2.2-rc.4` прогнали по одному изолированному прогону. В обоих 76 записей загрузки и плагин на индексе 65, манифестный `dsh.client.inject` с 1.21.6 пуст, и загрузчик больше не считает другие бандлы плагинов предусловием ([#44](https://github.com/chromoany/dsh-notify-me/issues/44)). Реальная страница с `?token=`, загруженная через безголовый Edge, выполнила `apply` (`debug()` показывает `version: 1.21.5`, `uiSession: bound`, ошибок в консоли нет); после правки #44 прогнали ещё раз на `0.2.2-rc.5` с 1.21.6 — снова `apply`, `uiSession: bound`, `hostEnv: web`. Все десять хостовых API и слотов и контракт подтверждений `allowed-once` на месте, девять наборов `npm test` проходят и на cordis 4.1.0 из комплекта хоста.
 
-Замеры, различия форм поколений хоста и две ловушки, которые отказывают молча, — в **[compatibility.ru.md](compatibility.ru.md)**.
+13 декабря 2026 года так же изолированно проверили `0.3.0-rc.1`: это поколение переносит хранилище с обычного свойства `uiSession` на отдельный сервис `uiSession.sessionStatus`, и прямое чтение из scope плагина отбивает защита инъекций — с 1.28.11 плагин берёт вложенный scope через `ctx.inject(["uiSession", "uiSession.sessionStatus"], …)` и читает уже там, после чего `debug()` показывает `uiSession: "bound"`, `uiSessionSource: "sessionStatus"` и `uiSessionInject: "fired"`; в том же выпуске верхняя граница `peerDependencies` поднята до `<0.4.0-0`, без чего хост отклоняет установку. Замеры, различия форм поколений хоста и две ловушки, которые отказывают молча, — в **[compatibility.ru.md](compatibility.ru.md)**.
 
 ## Настройка через консоль
 

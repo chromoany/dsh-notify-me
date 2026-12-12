@@ -147,7 +147,12 @@ function bootBundle(opts) {
 //   withSessionStatus— 0.1.6+/0.2 host: uiSession.sessionStatus only, and the
 //                      sessions service has no open() (navigation moved to
 //                      uiWorkspace.openSession, offered by withWorkspace)
-function buildHost({ withUiSession, withSessionStatus, withWorkspace }) {
+//   withNestedSessionStatus — 0.3.0-rc.1: the status table is the nested cordis
+//                      service `uiSession.sessionStatus`; reading it off the
+//                      plain uiSession object throws (it is only supplied to a
+//                      child scope that injected it), so the plugin must fall
+//                      back to pendingInteractions until ctx.inject fires.
+function buildHost({ withUiSession, withSessionStatus, withWorkspace, withNestedSessionStatus }) {
   const listeners = { list: [], face: [], uiPending: [], status: [] };
   let listState = { ids: [], byId: {}, current: 's1', phase: 'ready' };
   let faceSnap = { sessionId: 's1', running: false, pending: [], nodes: [], partial: null };
@@ -155,6 +160,9 @@ function buildHost({ withUiSession, withSessionStatus, withWorkspace }) {
   let statusSnapshot = new Map();
   const cleanups = [];
   const opened = []; // sessions the plugin asked the host to select
+  // ctx.inject(deps, cb) requests the plugin made; the real cordis host calls
+  // cb once every named service is present, so the test decides when.
+  let injectRequests = [];
 
   const sessionsFake = {
     list: {
@@ -174,6 +182,16 @@ function buildHost({ withUiSession, withSessionStatus, withWorkspace }) {
   const ctx = {
     sessions: sessionsFake,
     effect: (fn) => { const r = fn(); if (typeof r === 'function') cleanups.push(r); },
+    inject: (deps, cb) => {
+      const request = { deps: [...deps], cb, cleanup: null };
+      injectRequests.push(request);
+      return {
+        dispose: () => {
+          injectRequests = injectRequests.filter((r) => r !== request);
+          if (typeof request.cleanup === 'function') { const fn = request.cleanup; request.cleanup = null; fn(); }
+        },
+      };
+    },
   };
   if (withUiSession) {
     ctx.uiSession = {
@@ -191,6 +209,20 @@ function buildHost({ withUiSession, withSessionStatus, withWorkspace }) {
         subscribe: (fn) => { listeners.status.push(fn); return () => { listeners.status = listeners.status.filter((f) => f !== fn); }; },
       },
     };
+  }
+  if (withNestedSessionStatus) {
+    // 0.3.0-rc.1 shape: pendingInteractions is a plain property, the status
+    // table lives one inject away. The getter mirrors cordis's guard.
+    ctx.uiSession = {
+      pendingInteractions: {
+        getSnapshot: () => uiSnapshot,
+        subscribe: (fn) => { listeners.uiPending.push(fn); return () => { listeners.uiPending = listeners.uiPending.filter((f) => f !== fn); }; },
+      },
+    };
+    Object.defineProperty(ctx.uiSession, 'sessionStatus', {
+      configurable: true,
+      get: () => { throw new Error('cannot get property "uiSession.sessionStatus" without inject'); },
+    });
   }
   if (withWorkspace) {
     ctx.uiWorkspace = { openSession: (id) => { opened.push(id); } };
@@ -210,6 +242,19 @@ function buildHost({ withUiSession, withSessionStatus, withWorkspace }) {
     notifyFace: () => { for (const l of [...listeners.face]) l(); },
     notifyUi: () => { for (const l of [...listeners.uiPending]) l(); },
     notifyStatus: () => { for (const l of [...listeners.status]) l(); },
+    // Fire the inject callback the way the host does once the nested service
+    // shows up: a child scope carrying only uiSession.
+    injectRequests: () => [...injectRequests],
+    provideNestedStatus: () => {
+      const store = {
+        getSnapshot: () => statusSnapshot,
+        subscribe: (fn) => { listeners.status.push(fn); return () => { listeners.status = listeners.status.filter((f) => f !== fn); }; },
+      };
+      for (const request of [...injectRequests]) {
+        if (request.deps.indexOf('uiSession.sessionStatus') === -1) continue;
+        request.cleanup = request.cb({ uiSession: { sessionStatus: store } }) || null;
+      }
+    },
   };
 }
 
@@ -815,6 +860,92 @@ async function modernHost() {
 // carried its sidebar title. The face adapter now reads the title off the same
 // list row the sidebar draws; the placeholder only stands in for a session the
 // list cannot title yet.
+async function nestedStatusHost() {
+  console.log('\n— nested status host (0.3.0-rc.1: uiSession.sessionStatus needs ctx.inject) —');
+  const b = bootBundle({ withNotification: true });
+  const host = buildHost({ withNestedSessionStatus: true, withWorkspace: true });
+  const { mod, win, doc, events, getTitle } = b;
+  doc.hidden = true; doc.visibilityState = 'hidden';
+
+  // Booting must survive the throwing getter: the plugin caught it before this
+  // fix landed and the whole watcher never started.
+  mod.apply(host.ctx);
+  win.__dshNotifyMe.onEvent = (kind, payload) => events.push({ kind, ...payload });
+  let dbg = win.__dshNotifyMe.debug();
+  assert(dbg.uiSession === 'bound', 'the plain pendingInteractions map is a usable fallback, got ' + dbg.uiSession);
+  assert(dbg.uiSessionSource === 'pendingInteractions',
+    'the status table is unreachable before the inject fires, got ' + dbg.uiSessionSource);
+  assert(host.injectRequests().length === 1, 'the plugin asked for the nested service exactly once, got ' + host.injectRequests().length);
+  const asked = host.injectRequests()[0].deps;
+  assert(asked.indexOf('uiSession') !== -1 && asked.indexOf('uiSession.sessionStatus') !== -1,
+    'both names are injected (the child scope carries only what it declares), got ' + JSON.stringify(asked));
+  assert(dbg.uiSessionInject === 'not attempted',
+    'no callback yet, so nothing claims the inject fired, got ' + dbg.uiSessionInject);
+
+  // The host hands the child scope over: the live table takes charge.
+  host.setList({
+    ids: ['s1', 's2'],
+    byId: {
+      s1: { running: false, displayTitle: '当前会话', retainedBy: { mainView: 1 } },
+      s2: { running: false, displayTitle: '后台任务', retainedBy: {} },
+    },
+    phase: 'ready',
+  });
+  host.notifyList();
+  host.provideNestedStatus();
+  dbg = win.__dshNotifyMe.debug();
+  assert(dbg.uiSessionInject === 'fired', 'the inject callback reported the service as present, got ' + dbg.uiSessionInject);
+  assert(dbg.uiSessionSource === 'sessionStatus',
+    'the injected table replaces the fallback, got ' + dbg.uiSessionSource);
+  assert(host.listeners.status.length === 1,
+    'exactly one subscription on the nested table (the fallback was dropped), got ' + host.listeners.status.length);
+
+  // The capability the fallback cannot express: completionUnread paints the tab.
+  // It must be a background session — the on-screen one is never "unread".
+  host.setStatus(new Map([
+    ['s1', statusRow(null, { running: false })],
+    ['s2', statusRow(null, { running: false, completionUnread: true })],
+  ]));
+  host.notifyStatus();
+  // "✅ 回复完成 · " is the zh copy of the done-unread marker (texts().doneMarker).
+  assert(getTitle().indexOf('✅ 回复完成') !== -1,
+    'the completion-unread marker follows the nested status row, title=' + JSON.stringify(getTitle()));
+  assert(win.__dshNotifyMe.debug().doneUnreadMarked.indexOf('s2') !== -1,
+    'the session is recorded as finished-but-unread, got ' + JSON.stringify(win.__dshNotifyMe.debug().doneUnreadMarked));
+  assert(win.__dshNotifyMe.debug().doneUnreadMarked.indexOf('s1') === -1,
+    'the on-screen session is never marked done-unread, got ' + JSON.stringify(win.__dshNotifyMe.debug().doneUnreadMarked));
+
+  // A wait on the nested table alerts once and releases with the row.
+  events.length = 0;
+  host.setStatus(new Map([
+    ['s1', statusRow(approval('approval:301'))],
+    ['s2', statusRow(null, { running: false })],
+  ]));
+  host.notifyStatus();
+  let att = events.filter((e) => e.kind === 'attention');
+  assert(att.length === 1 && att[0].title === 'DSH · 审批请求',
+    'an approval on the injected table alerts, got ' + JSON.stringify(att));
+  assert(host.opened.length === 0, 'nothing is opened before the toast is clicked');
+  b.lastNotification().onclick();
+  assert(host.opened.length === 1 && host.opened[0] === 's1',
+    'clicking it opens s1 through uiWorkspace.openSession, got ' + JSON.stringify(host.opened));
+  events.length = 0;
+  host.notifyStatus();
+  assert(events.length === 0, 'the same row republished does not re-alert');
+  host.setStatus(new Map([
+    ['s1', statusRow(null)],
+    ['s2', statusRow(null, { running: false })],
+  ]));
+  host.notifyStatus();
+  assert(getTitle().indexOf('需要你') === -1, 'the wait marker releases with the row');
+  assert(getTitle().indexOf('✅ 回复完成') === -1,
+    'the done-unread marker releases once the row stops calling it unread, title=' + JSON.stringify(getTitle()));
+
+  // Dispose: the injected fiber is released, so the child scope stops feeding.
+  for (const c of [...host.cleanups]) c();
+  assert(host.injectRequests().length === 0, 'the injected fiber is disposed with the plugin');
+}
+
 async function currentSessionTitle() {
   console.log('\n— the on-screen session is labelled with its own title (issue #20) —');
   const title = '重构通知中心';
@@ -5854,6 +5985,7 @@ async function approvalBodyWhenButtonsImpossible() {
   await legacyHost();
   await currentHost();
   await modernHost();
+  await nestedStatusHost();
   await currentSessionTitle();
   await subagentSessions();
   await completionUnreadChannel();

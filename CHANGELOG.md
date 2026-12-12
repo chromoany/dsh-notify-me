@@ -2,6 +2,24 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.11] — 2026-12-13
+
+DSH `0.3.0-rc.1` 上插件根本装不进来，装进去也认不出「需要你」。两处原因叠在一起：宿主把 `uiSession.sessionStatus` 从普通属性改成了独立的 cordis 服务（读之前必须先 `ctx.inject`），而插件的 peer 区间还停在 `0.3.0` 之前。前者是静默失效——`uiSession` 仍然解析得到，只是读它的子属性会抛 `cannot get property "uiSession.sessionStatus" without inject`。
+
+### 修复
+
+- **`0.3.0-rc.1` 上状态表读不到**：状态表（`running`、`completionUnread`、`pendingInteraction`、可见会话的静音判定都靠它）现在走 `ctx.inject(["uiSession", "uiSession.sessionStatus"], cb)` 拿子作用域；注入到达之前继续用旧的 `pendingInteractions` 兜底，回调到了再换成实时表并重新 bind。两个名字都要写：子作用域只带自己声明的服务，只注入 `uiSession.sessionStatus` 会让 `scope.uiSession` 依旧不可读。没有 `ctx.inject` 的老宿主不进这条路径，包的 `dsh.client.inject` 仍是空数组，不把别的插件包变成前置条件（[#44](https://github.com/chromoany/dsh-notify-me/issues/44)）。
+- **`0.3.0-rc.1` 上安装被拒**：`@deepseek-ai/dsh-client-locale` 的 peer 区间从 `>=0.2.0-rc.1 <0.3.0-0` 放宽到 `>=0.2.0-rc.1 <0.4.0-0`（`0.1.x` 的几段原样保留），`dsh.compatibility.dshReleases` 补 `0.3.0-rc.1`。
+- `debug()` 新增 `uiSessionInject`（`not attempted` / `fired` / `fired: …` / `no ctx.inject`），报告「读不到状态表」时能一眼分清是宿主代际变了还是注入没到。
+
+### 测试
+
+- `smoke/smoke-test.cjs` 新增 `nestedStatusHost()`：假宿主按 `0.3.0-rc.1` 的形状给出会抛错的 `uiSession.sessionStatus`，断言启动不崩、先绑 `pendingInteractions`、`ctx.inject` 的两个依赖名齐全、注入到达后 `uiSessionSource` 切到 `sessionStatus` 且只留一份订阅、后台会话的 `completionUnread` 画出标题标记并在行落下时释放、审批照常提醒且点击仍走 `uiWorkspace.openSession`、卸载时注入的 fiber 一并释放。`buildHost()` 增加 `withNestedSessionStatus` 形状，`bootBundle({ withNotification: true })` 供点击断言使用。
+
+### 文档
+
+- 四份 README 的前置条件与「兼容性」一节改为 `0.2.0-rc.1` 至 `0.4.0` 之前，并补记 `0.3.0-rc.1` 的隔离实测与宿主代际差异；`docs/compatibility.md` / `compatibility.en.md` / `compatibility.ru.md` 增补这一代的形状变化与两个坑。
+
 ## [1.28.10] — 2026-12-08
 
 装成应用的窗口里审批通知一直没有按钮：`#80` 修完之后同一个现象又在 Computer Use 的应用同意上复现（[#82](https://github.com/chromoany/dsh-notify-me/issues/82)，报告 [glvaper](https://github.com/glvaper)）。这次没去问报告人要数据，直接沿注册路径查——Service Worker 注册在启动时失败一次就再也不重试，那个窗口整场都只能走没有按钮的通道。
