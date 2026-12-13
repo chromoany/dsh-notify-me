@@ -2,6 +2,26 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.11] — 2026-12-13
+
+DSH `0.3.0-rc.1` 装不进去：宿主门控只读 `peerDependencies`，而区间 `>=0.2.0-rc.1 <0.3.0-0` 不覆盖 `0.3.0-rc.1`——预发布版本号只有带 `0.3.0` 元组的比较器才匹配，`^0.2.2-rc.5` 也够不着它。同一个版本还把「需要你」的交互源挪成了**嵌套服务**：`uiSession.sessionStatus` 由 `dsh-client-ui-session-status` 单独注册，父服务 `uiSession` 的 scoped proxy 对未声明 `inject` 的嵌套属性直接抛 `cannot get property "uiSession.sessionStatus" without inject`。插件原来正好走这个属性读法，于是会静默退到 `pendingInteractions`——0.3.0 里这个老存储还在更新，所以「需要你」还能响，「完成未读」与它的标题标记却会悄悄丢掉。
+
+### 修复
+
+- **`peerDependencies` 接受 `0.3.x`**：`@deepseek-ai/dsh-client-locale` 的区间补上 `|| >=0.3.0-0 <0.4.0-0`（0.3.0 的预发布都在内，含 `alpha`/`rc`）；`dsh.compatibility.dshReleases` 记一条 `0.3.0-rc.1`。
+- **`0.3.0-rc.1` 的嵌套状态服务也读得到**：`interactionStore()` 先按全名 `ctx.get("uiSession.sessionStatus")` 找那个嵌套服务——reflector store 按全名索引，不经过父服务的 scoped proxy，也不需要新的硬 `inject` 门（那会让 0.1.6 之前的宿主永远不激活）——找到就用它的快照，`debug().uiSessionSource` 报 `sessionStatus`；旧宿主没有这个服务，照旧回落到属性读法与老的 `pendingInteractions`。
+- `lib/client.js` 里跟清单同步的 `api.version` 升到 `1.28.11`。
+
+### 测试
+
+- `smoke/cordis-host-test.mjs` 新增 `nested` 宿主形状：父服务只留 `pendingInteractions`、嵌套服务 `uiSession.sessionStatus` 单独注册、父服务的嵌套属性照样抛错；断言插件绑到嵌套服务（那个老 map 上没有任何订阅者）、审批提醒、标题标记、`uiWorkspace.openSession` 导航与 `completionUnread` 都照常。
+- 在宿主自带的 cordis 4.2.0 上跑全套：`watcher bound OK to the nested uiSession.sessionStatus service`、`nested-status approval alert OK`、`nested-status completionUnread alert OK`；#68 那条「嵌套读被拒仍回退到 `pendingInteractions`」的老用例照旧通过。
+
+### 文档
+
+- 四份 README 的安装前置条件与兼容性记录补上 `0.3.0-rc.1`（隔离实测）。
+- `docs/compatibility.md` / `.en.md` / `.ru.md` 补 `0.3.0-rc.1` 的隔离验证记录，并把「嵌套服务」列成第三个会静默失效的坑。
+
 ## [1.28.10] — 2026-12-08
 
 装成应用的窗口里审批通知一直没有按钮：`#80` 修完之后同一个现象又在 Computer Use 的应用同意上复现（[#82](https://github.com/chromoany/dsh-notify-me/issues/82)，报告 [glvaper](https://github.com/glvaper)）。这次没去问报告人要数据，直接沿注册路径查——Service Worker 注册在启动时失败一次就再也不重试，那个窗口整场都只能走没有按钮的通道。

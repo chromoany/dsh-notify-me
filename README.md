@@ -51,7 +51,7 @@ DSH Web / Desktop 的通知插件，让你敢不开完整访问，也不必一�
 
 ## 安装
 
-需要 DSH `0.2.0-rc.1` 至 `0.3.0` 之前的宿主（`peerDependencies` 的区间；逐版实测到 `0.2.2-rc.5`，见[兼容性](#兼容性)）。用命令行装需要 Node 18 及以上。
+需要 DSH `0.2.0-rc.1` 至 `0.4.0` 之前的宿主（`peerDependencies` 的区间；逐版实测到 `0.2.2-rc.5`，另在 `0.3.0-rc.1` 上做了隔离实测，见[兼容性](#兼容性)）。用命令行装需要 Node 18 及以上。
 
 ### DSH Web
 
@@ -364,7 +364,7 @@ YAML 的单引号里模板原样保留；页面设置里把「自定义 Webhook�
 
 ## 兼容性
 
-已逐版实测在 `0.1.1-rc.2` 到 `0.2.2-rc.5` 上真正激活，含 npm `next` 渠道的 `0.2.2-rc.3` / `0.2.2-rc.4` / `0.2.2-rc.5`（判定标准：插件条目进启动页 `__DSH_BOOT__`、运行时服务依赖 `sessions` / `locale` / `slots` 解析通过、`/plugins/??dsh-notify-me/client.js` 返回含新代码的构建、设置里出现「通知提醒」分区）。`0.2.2-rc.3` 这版在隔离宿主里除了上述四条，还实测了设置分区渲染与「启用提醒」开关往返、四条宿主路由的挂载，宿主日志零告警；桌面端另有 [#41](https://github.com/chromoany/dsh-notify-me/issues/41) 的报告人在同一版本上验过原生 Toast 与抬窗（1.21.3 只加了 Windows 10 的 build 判定，没有碰宿主 API）。2026-11-19 又对当时的 `latest` `0.2.2-rc.5` 与前一版 `0.2.2-rc.4` 各跑了一轮隔离验证：两版都是 76 个启动条目、插件在 index 65，清单 `dsh.client.inject` 自 1.21.6 起为空、加载器不再把别的插件包当前置条件（[#44](https://github.com/chromoany/dsh-notify-me/issues/44)），无头 Edge 载入带 token 的真实页面后 `apply` 正常执行（`debug()` 报 `version: 1.21.5`、`uiSession: bound`，控制台零报错；改完 #44 之后又在 `0.2.2-rc.5` 上用 1.21.6 复测一轮，同样 `apply`、`uiSession: bound`、`hostEnv: web`），宿主侧十项 API / 槽位与审批契约 `allowed-once` 全在，九套件 `npm test` 在宿主自带的 cordis 4.1.0 上也全过。逐版适配记录、宿主代际的形状差异与两个会静默失效的坑，见 **[docs/compatibility.md](docs/compatibility.md)**。
+已逐版实测在 `0.1.1-rc.2` 到 `0.2.2-rc.5` 上真正激活，含 npm `next` 渠道的 `0.2.2-rc.3` / `0.2.2-rc.4` / `0.2.2-rc.5`（判定标准：插件条目进启动页 `__DSH_BOOT__`、运行时服务依赖 `sessions` / `locale` / `slots` 解析通过、`/plugins/??dsh-notify-me/client.js` 返回含新代码的构建、设置里出现「通知提醒」分区）。`0.2.2-rc.3` 这版在隔离宿主里除了上述四条，还实测了设置分区渲染与「启用提醒」开关往返、四条宿主路由的挂载，宿主日志零告警；桌面端另有 [#41](https://github.com/chromoany/dsh-notify-me/issues/41) 的报告人在同一版本上验过原生 Toast 与抬窗（1.21.3 只加了 Windows 10 的 build 判定，没有碰宿主 API）。2026-11-19 又对当时的 `latest` `0.2.2-rc.5` 与前一版 `0.2.2-rc.4` 各跑了一轮隔离验证：两版都是 76 个启动条目、插件在 index 65，清单 `dsh.client.inject` 自 1.21.6 起为空、加载器不再把别的插件包当前置条件（[#44](https://github.com/chromoany/dsh-notify-me/issues/44)），无头 Edge 载入带 token 的真实页面后 `apply` 正常执行（`debug()` 报 `version: 1.21.5`、`uiSession: bound`，控制台零报错；改完 #44 之后又在 `0.2.2-rc.5` 上用 1.21.6 复测一轮，同样 `apply`、`uiSession: bound`、`hostEnv: web`），宿主侧十项 API / 槽位与审批契约 `allowed-once` 全在，九套件 `npm test` 在宿主自带的 cordis 4.1.0 上也全过。2026-12-13 对 `0.3.0-rc.1` 又跑了一轮隔离验证：`peerDependencies` 放宽后门控放行、插件条目进 `__DSH_BOOT__`，`/plugins/??dsh-notify-me/client.js&rev=…` 返回 391,260 B（仓库 `lib/client.js` 加宿主 70 B 注释），无头 Chrome 载入带 token 的页面后 `debug()` 报 `version: 1.28.11`、`uiSession: bound`、`uiSessionSource: sessionStatus`、`hostEnvDetected: web`，四条宿主路由按 Web 端语义应答（`host-bridge` 204、`focus-window` GET 200 / POST 501、`mac-notify` 200）。逐版适配记录、宿主代际的形状差异与三个会静默失效的坑，见 **[docs/compatibility.md](docs/compatibility.md)**。
 
 ## 控制台高级配置
 
