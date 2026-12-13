@@ -574,6 +574,8 @@ npm pack --dry-run               # 預覽釋出包
 <a href="https://github.com/dawn2766"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/dawn2766.png" width="40" height="40" alt="@dawn2766" title="dawn2766"></a>
 <a href="https://github.com/wpz1212ccl"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/wpz1212ccl.png" width="40" height="40" alt="@wpz1212ccl" title="wpz1212ccl"></a>
 <a href="https://github.com/glvaper"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/glvaper.png" width="40" height="40" alt="@glvaper" title="glvaper"></a>
+<a href="https://github.com/Enough1122"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/Enough1122.png" width="40" height="40" alt="@Enough1122" title="Enough1122"></a>
+<a href="https://github.com/YiWanZhouer"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/YiWanZhouer.png" width="40" height="40" alt="@YiWanZhouer" title="YiWanZhouer"></a>
 
 <details>
 <summary>展開</summary>
@@ -631,6 +633,10 @@ npm pack --dry-run               # 預覽釋出包
 | [@dawn2766](https://github.com/dawn2766) | [#77](https://github.com/chromoany/dsh-notify-me/issues/77)：點通知彈命令列視窗、跳轉過慢的報障與「一週前還沒有」的回歸時間點，指向 1.28.6 引入的 COM 啟用器路徑（1.28.8）；[#79](https://github.com/chromoany/dsh-notify-me/issues/79)：開著「目前對話不彈通知」時，側欄切到插件頁後提醒全斷的復現，以及宿主 `mainView` 持有關係的定位（1.28.9 修復） |
 | [@wpz1212ccl](https://github.com/wpz1212ccl) | [#78](https://github.com/chromoany/dsh-notify-me/pull/78)：按真實點擊路徑測出啟用器冷啟動 1247–1469 ms、預熱命中 19 ms 的對照，提出「發 Toast 前用 `windowsHide` 預熱同一 CLSID 伺服器」並給出補丁；本倉庫據此自研（`conhost --headless` 加原生抬窗 helper），未合併（1.28.8） |
 | [@glvaper](https://github.com/glvaper) | [#80](https://github.com/chromoany/dsh-notify-me/issues/80)：Edge 裝成應用（PWA）後核准通知沒有「同意 / 拒絕」的報障，附 Windows / Edge / DSH 版本與「分頁正常、安裝後消失」的對照，並主動提出幫忙驗證分支（1.28.9 修復）；[#82](https://github.com/chromoany/dsh-notify-me/issues/82)：同樣的缺失也出現在 Computer Use 的應用同意上，且 #80 之後同一視窗裡仍整場沒有按鈕——據此定位到註冊失敗後不再重試（1.28.10 修復） |
+| [@Enough1122](https://github.com/Enough1122) | [#84](https://github.com/chromoany/dsh-notify-me/issues/84)：`0.3.0-alpha.1` 上 1.28.10 裝不進去的報障，附宿主閘門原文與「兩個檔案完全相同」的靜態比對（1.28.11 修復） |
+| [@abworks-dev](https://github.com/abworks-dev) | [#85](https://github.com/chromoany/dsh-notify-me/pull/85)：0.3.0 的注入式讀法，以及真實 cordis 每次 `ctx.get()` 都回傳新的 traceable proxy、按物件判等會反覆重綁訂閱並重複播報的定位（1.28.11 採納其定位，讀法改為 `ctx.get` 全名） |
+| [@AlbertDope](https://github.com/AlbertDope) | [#86](https://github.com/chromoany/dsh-notify-me/issues/86)：`0.3.0-rc.1` 上外掛不載入、通知按鈕與設定入口一起消失的獨立報障（與 #84 同因，1.28.11 修復） |
+| [@YiWanZhouer](https://github.com/YiWanZhouer) | [#87](https://github.com/chromoany/dsh-notify-me/pull/87)：與維護者同向的 `ctx.get("uiSession.sessionStatus")` 修復、`0.3.0-rc.1` 隔離實測，以及真實 cordis 下巢狀服務的端到端用例（1.28.11 收編該用例，致謝） |
 
 </details>
 
