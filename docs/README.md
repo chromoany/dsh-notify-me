@@ -11,7 +11,7 @@
 | `brand/` | 图标源文件、各尺寸位图、仓库头图与社交预览、重新生成脚本 | 改图标或换头图时，取舍见 [`brand/README.md`](brand/README.md) |
 | `contributors/` | README 致谢区用的头像 | 有人新增贡献、要进致谢区时 |
 | `screenshots/` | README 里的界面截图 | DSH 设置界面改版后重拍 |
-| [`compatibility.md`](compatibility.md) · [`compatibility.en.md`](compatibility.en.md) · [`compatibility.ru.md`](compatibility.ru.md) | 宿主兼容性全篇：逐版实测记录、代际形状差异、两个会静默失效的坑 | 适配新宿主版本后 |
+| [`compatibility.md`](compatibility.md) · [`compatibility.en.md`](compatibility.en.md) · [`compatibility.ru.md`](compatibility.ru.md) | 宿主兼容性全篇：逐版实测记录、代际形状差异、三个会静默失效的坑（无 zh-TW 版，繁体 README 链到简体并标注） | 适配新宿主版本后 |
 | [`console-config.md`](console-config.md) · [`console-config.en.md`](console-config.en.md) · [`console-config.ru.md`](console-config.ru.md) | 控制台配置键、`decide()` / `testExternal()` 接口、外部通知目标字段 | 新增或改名配置项时 |
 | [`testing.md`](testing.md) · [`testing.en.md`](testing.en.md) · [`testing.ru.md`](testing.ru.md) | 开发自检全篇：九套测试各自覆盖什么、手动检查、`cordis` 依赖怎么处置 | 新增、合并或改名测试套件时 |
 
