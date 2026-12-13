@@ -2,6 +2,18 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.12] — 2026-12-13
+
+`0.3.0-rc.1` 上「回复完成」会无限重复：一个后台会话完成后，通知每秒弹一条，只有把它打开才停。1.28.11 引入，本版修掉。
+
+### 修复
+
+- **`0.3.0-rc.1` 上同一个完成被反复播报**：`bindUiSession()` 原本用对象引用判断「还是同一张状态表，不必重新订阅」。但这一代的状态表是 cordis 服务，cordis 每次访问服务属性都会返回一个新的 traceable 代理（`getTraceable` → `createTraceable` → `new Proxy`），`uiStatusCtx.uiSession.sessionStatus` 因此永远不等于订阅时那个对象。于是每一轮列表／状态快照都判成「服务换了」，走 `detachUiSession()` 把订阅和「已提醒」账本（`uiDoneBaseline`、`doneUnreadMarks`）一起清掉，紧接着 `evalUiStatus()` 再把每个 `completionUnread` 会话当成新完成播报一次——`onListChanged()` 每次快照都调这一对，加上 1.5 秒的重试定时器，就成了一阵停不下来的弹窗。现在按来源判断：来源不变（`pendingInteractions` / `sessionStatus`）只刷新持有的引用，不再重订阅、不再清账本；只有跨代际换源时才真正 detach 重绑。
+
+### 测试
+
+- `smoke/smoke-test.cjs` 的 `provideNestedStatus()` 改为按真宿主的行为每次访问返回新的代理（以前直接交出同一个 store，正好把这个 bug 藏住了）；`buildHost()` 增加状态表订阅计数。新增断言：连续多次 `notifyList()` / `notifyStatus()` 之后订阅数不变（旧代码是 `1 -> 3`），同一个完成未读会话也不再重复播报。
+
 ## [1.28.11] — 2026-12-13
 
 DSH `0.3.0-rc.1` 上插件根本装不进来，装进去也认不出「需要你」。两处原因叠在一起：宿主把 `uiSession.sessionStatus` 从普通属性改成了独立的 cordis 服务（读之前必须先 `ctx.inject`），而插件的 peer 区间还停在 `0.3.0` 之前。前者是静默失效——`uiSession` 仍然解析得到，只是读它的子属性会抛 `cannot get property "uiSession.sessionStatus" without inject`。

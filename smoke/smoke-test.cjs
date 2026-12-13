@@ -158,6 +158,9 @@ function buildHost({ withUiSession, withSessionStatus, withWorkspace, withNested
   let faceSnap = { sessionId: 's1', running: false, pending: [], nodes: [], partial: null };
   let uiSnapshot = new Map();
   let statusSnapshot = new Map();
+  // Every subscription the plugin takes on a status table: the rebind loop
+  // announced itself as one more subscribe per snapshot.
+  let statusSubscribes = 0;
   const cleanups = [];
   const opened = []; // sessions the plugin asked the host to select
   // ctx.inject(deps, cb) requests the plugin made; the real cordis host calls
@@ -206,7 +209,11 @@ function buildHost({ withUiSession, withSessionStatus, withWorkspace, withNested
     ctx.uiSession = {
       sessionStatus: {
         getSnapshot: () => statusSnapshot,
-        subscribe: (fn) => { listeners.status.push(fn); return () => { listeners.status = listeners.status.filter((f) => f !== fn); }; },
+        subscribe: (fn) => {
+          statusSubscribes++;
+          listeners.status.push(fn);
+          return () => { listeners.status = listeners.status.filter((f) => f !== fn); };
+        },
       },
     };
   }
@@ -245,14 +252,31 @@ function buildHost({ withUiSession, withSessionStatus, withWorkspace, withNested
     // Fire the inject callback the way the host does once the nested service
     // shows up: a child scope carrying only uiSession.
     injectRequests: () => [...injectRequests],
+    statusSubscribes: () => statusSubscribes,
     provideNestedStatus: () => {
       const store = {
         getSnapshot: () => statusSnapshot,
-        subscribe: (fn) => { listeners.status.push(fn); return () => { listeners.status = listeners.status.filter((f) => f !== fn); }; },
+        subscribe: (fn) => {
+          statusSubscribes++;
+          listeners.status.push(fn);
+          return () => { listeners.status = listeners.status.filter((f) => f !== fn); };
+        },
+      };
+      // cordis hands out a fresh traceable proxy on every service access
+      // (`getTraceable` → `createTraceable` → `new Proxy`), so the object the
+      // plugin reads is never the one it subscribed to. Handing out the bare
+      // store here made `uiStore === store` hold and hid the re-announce loop;
+      // mirror the real host instead.
+      const scope = {
+        uiSession: new Proxy({}, {
+          get: (target, prop) => (prop === 'sessionStatus'
+            ? new Proxy(store, {})
+            : Reflect.get(target, prop)),
+        }),
       };
       for (const request of [...injectRequests]) {
         if (request.deps.indexOf('uiSession.sessionStatus') === -1) continue;
-        request.cleanup = request.cb({ uiSession: { sessionStatus: store } }) || null;
+        request.cleanup = request.cb(scope) || null;
       }
     },
   };
@@ -914,6 +938,22 @@ async function nestedStatusHost() {
     'the session is recorded as finished-but-unread, got ' + JSON.stringify(win.__dshNotifyMe.debug().doneUnreadMarked));
   assert(win.__dshNotifyMe.debug().doneUnreadMarked.indexOf('s1') === -1,
     'the on-screen session is never marked done-unread, got ' + JSON.stringify(win.__dshNotifyMe.debug().doneUnreadMarked));
+
+  // Regression: every list/status publish re-runs bindUiSession(). The nested
+  // table is a fresh cordis proxy on each access, so a reference comparison
+  // re-bound every time — detachUiSession() then wiped the "already reported"
+  // ledgers and the same unread completion was announced again, one toast per
+  // snapshot (the 1.5s retry timer alone kept the storm going).
+  events.length = 0;
+  const subscribesBefore = host.statusSubscribes();
+  host.notifyList();
+  host.notifyList();
+  host.notifyStatus();
+  assert(host.statusSubscribes() === subscribesBefore,
+    'a snapshot reuses the bound nested table instead of re-subscribing, got ' +
+    subscribesBefore + ' -> ' + host.statusSubscribes());
+  assert(events.filter((e) => e.kind === 'done').length === 0,
+    'the same unread completion is not re-announced on every snapshot, got ' + JSON.stringify(events));
 
   // A wait on the nested table alerts once and releases with the row.
   events.length = 0;
