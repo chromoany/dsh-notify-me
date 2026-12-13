@@ -4,7 +4,7 @@ All notable changes to **dsh-notify-me** are documented here.
 
 ## [1.28.11] — 2026-12-13
 
-DSH 0.3.0 发布后，插件在 `0.3.0-alpha.1` 上装都装不进去，装上之后「回复完成」又静默失效（[#84](https://github.com/chromoany/dsh-notify-me/issues/84)，报告 [Enough1122](https://github.com/Enough1122)）。前者是安装门控，后者是宿主把状态表挪进了新包；两个都落在「接口还在，但路换了」的边界上。
+DSH 0.3.0 发布后，插件在 `0.3.0-alpha.1` 上装都装不进去，装上之后「回复完成」又静默失效（[#84](https://github.com/chromoany/dsh-notify-me/issues/84)，报告 [Enough1122](https://github.com/Enough1122)；[#86](https://github.com/chromoany/dsh-notify-me/issues/86) 在 `0.3.0-rc.1` 上复现同一现象）。前者是安装门控，后者是宿主把状态表挪进了新包；修完这两处，真实宿主又露出第三处——服务代理每次取都是新对象，按对象判等会反复重绑并重复播报（[#85](https://github.com/chromoany/dsh-notify-me/pull/85) 的定位）。三处都落在「接口还在，但路换了」的边界上。
 
 ### 变更
 
@@ -12,11 +12,14 @@ DSH 0.3.0 发布后，插件在 `0.3.0-alpha.1` 上装都装不进去，装上�
 
 ### 修复
 
-- **0.3.0 上「回复完成」提醒与 `✅` 标题标记静默失效**（[#84](https://github.com/chromoany/dsh-notify-me/issues/84)）：0.3.0 把 `sessionStatus` 这张表从 `ui-session` 挪进新包 `@deepseek-ai/dsh-client-ui-session-status`，服务名仍是 `uiSession.sessionStatus`，`ui-session` 里已没有同名属性；插件原来只读 `ctx.uiSession.sessionStatus`，属性不存在时抛错又被 catch 吞掉，`debug().uiSession` 照样报 `bound`、`uiSessionSource` 退回 `pendingInteractions`——看着一切正常，实际完成提醒和标题标记整条关掉。现在 `interactionStore()` 取不到实例属性时，再按服务名 `ctx.get("uiSession.sessionStatus")` 取一次，两条读路径共用同一个函数。
+- **0.3.0 上「回复完成」提醒与 `✅` 标题标记静默失效**（[#84](https://github.com/chromoany/dsh-notify-me/issues/84)、[#86](https://github.com/chromoany/dsh-notify-me/issues/86)）：0.3.0 把 `sessionStatus` 这张表从 `ui-session` 挪进新包 `@deepseek-ai/dsh-client-ui-session-status`，服务名仍是 `uiSession.sessionStatus`，`ui-session` 里已没有同名属性；插件原来只读 `ctx.uiSession.sessionStatus`，属性不存在时抛错又被 catch 吞掉，`debug().uiSession` 照样报 `bound`、`uiSessionSource` 退回 `pendingInteractions`——看着一切正常，实际完成提醒和标题标记整条关掉。现在 `interactionStore()` 取不到实例属性时，再按服务名 `ctx.get("uiSession.sessionStatus")` 取一次，两条读路径共用同一个函数。
+- **重绑检测把每次读取当成「服务被换掉」，同一条完成提醒反复播**：真实 cordis 4 的 `ctx.get()` 每次都返回新的 traceable proxy，`uiSession.sessionStatus` 也不例外，`interactionStore()` 拿到的对象因此永远不等于上次订阅的那个；1.5 秒一次的重绑检查每次都拆掉订阅，而 `detachUiSession()` 会连「已播报」台账一起清空，于是同一条完成提醒按重绑节奏反复播。现在同一来源（`sessionStatus` / `pendingInteractions`）视为同一张表，只有换来源才重绑。
 
 ### 测试
 
 - `smoke/smoke-test.cjs` 新增 `splitStatusHost()`：假宿主不再把状态表挂上 `uiSession`，只以 `"uiSession.sessionStatus"` 服务名提供；断言等待提醒、「回复完成」提醒与 `debug().uiSessionSource === "sessionStatus"` 都照常。
+- `smoke/smoke-test.cjs` 新增 `splitStatusProxyChurnHost()`：`ctx.get` 每次返回新的委托对象，断言 1.7 秒后的重绑检查不会把同一条完成提醒再播一次（未修前失败，日志里是同一条 `done` 出现两次）。
+- `smoke/cordis-host-test.mjs` 收编真实 cordis 的 `nested` 宿主：父服务只留旧表、状态表以 `uiSession.sessionStatus` 单独注册、属性访问按真实宿主抛 `cannot get property … without inject`；并加一条「重试后不重复播报」的断言。
 
 ### 文档
 

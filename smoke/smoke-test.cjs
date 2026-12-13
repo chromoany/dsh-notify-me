@@ -150,7 +150,7 @@ function bootBundle(opts) {
 //   withSplitStatus  — 0.3.0 host: the table moved out of ui-session into its
 //                      own client plugin and is the `uiSession.sessionStatus`
 //                      service; uiSession itself only carries the pending map
-function buildHost({ withUiSession, withSessionStatus, withSplitStatus, withWorkspace }) {
+function buildHost({ withUiSession, withSessionStatus, withSplitStatus, withWorkspace, freshStatusProxy }) {
   const listeners = { list: [], face: [], uiPending: [], status: [] };
   let listState = { ids: [], byId: {}, current: 's1', phase: 'ready' };
   let faceSnap = { sessionId: 's1', running: false, pending: [], nodes: [], partial: null };
@@ -200,10 +200,15 @@ function buildHost({ withUiSession, withSessionStatus, withSplitStatus, withWork
     // sibling service registered under the dotted name. Reading it off the
     // uiSession instance would throw without an inject entry, so the plugin
     // has to ask the registry (ctx.get) for it.
-    const statusService = {
+    //
+    // `freshStatusProxy` models a detail of real cordis 4: `ctx.get(name)`
+    // returns a fresh traceable proxy on every call, so the same service never
+    // compares equal by identity.
+    const makeStatusService = () => ({
       getSnapshot: () => statusSnapshot,
       subscribe: (fn) => { listeners.status.push(fn); return () => { listeners.status = listeners.status.filter((f) => f !== fn); }; },
-    };
+    });
+    const statusService = makeStatusService();
     ctx.uiSession = {
       pendingInteractions: {
         getSnapshot: () => uiSnapshot,
@@ -211,7 +216,7 @@ function buildHost({ withUiSession, withSessionStatus, withSplitStatus, withWork
       },
     };
     ctx['uiSession.sessionStatus'] = statusService;
-    ctx.get = (name) => (name === 'uiSession.sessionStatus' ? statusService : undefined);
+    ctx.get = (name) => (name === 'uiSession.sessionStatus' ? (freshStatusProxy ? makeStatusService() : statusService) : undefined);
   }
   if (withWorkspace) {
     ctx.uiWorkspace = { openSession: (id) => { opened.push(id); } };
@@ -5923,11 +5928,58 @@ async function splitStatusHost() {
   assert(host.listeners.status.length === 0, 'split status table unsubscribed after dispose');
 }
 
+// Real cordis returns a NEW traceable proxy from every ctx.get() call, so the
+// resolved service never compares equal to the one the last subscription was
+// bound to. Treating that as "the store was swapped" tears the subscription
+// down (and with it the unseen-completion ledger) once per 1.5 s retry, so a
+// background completion is announced again on every pass.
+async function splitStatusProxyChurnHost() {
+  console.log('\n— 0.3.0 host: ctx.get() hands back a fresh traceable proxy per read —');
+  const b = bootBundle();
+  const host = buildHost({ withSplitStatus: true, withWorkspace: true, freshStatusProxy: true });
+  const { mod, win, doc, events } = b;
+
+  mod.apply(host.ctx);
+  win.__dshNotifyMe.onEvent = (kind, payload) => events.push({ kind, ...payload });
+  assert(win.__dshNotifyMe.debug().uiSessionSource === 'sessionStatus',
+    'fresh-proxy host still binds the split table');
+
+  host.setList({ ids: ['s1', 's2'], byId: { s1: { running: true, displayTitle: '当前会话' }, s2: { running: true, displayTitle: '后台任务' } }, phase: 'ready' });
+  host.notifyList();
+  doc.hidden = true; doc.visibilityState = 'hidden';
+
+  // 1) one background completion: one done alert, even across the bind retry.
+  host.setStatus(new Map([['s2', statusRow(null, { running: false, completionUnread: true })]]));
+  host.notifyStatus();
+  assert(events.filter((e) => e.kind === 'done').length === 1,
+    'one completion alerts once, got ' + JSON.stringify(events));
+  await sleep(1700); // the 1.5 s bind retry period
+  assert(events.filter((e) => e.kind === 'done').length === 1,
+    'the bind retry must not re-announce the same completion (fresh proxy is not a swapped store), got ' + JSON.stringify(events));
+
+  // 2) same for a pending approval.
+  events.length = 0;
+  host.setStatus(new Map([
+    ['s1', statusRow(approval('approval:301'))],
+    ['s2', statusRow(null, { running: false, completionUnread: true })],
+  ]));
+  host.notifyStatus();
+  assert(events.filter((e) => e.kind === 'attention').length === 1,
+    'one approval alerts once, got ' + JSON.stringify(events));
+  await sleep(1700);
+  assert(events.filter((e) => e.kind === 'attention').length === 1,
+    'the bind retry must not re-announce the same approval, got ' + JSON.stringify(events));
+  assert(host.listeners.status.length === 1, 'exactly one subscription survives the retries, got ' + host.listeners.status.length);
+
+  for (const c of [...host.cleanups]) c();
+}
+
 (async () => {
   await legacyHost();
   await currentHost();
   await modernHost();
   await splitStatusHost();
+  await splitStatusProxyChurnHost();
   await currentSessionTitle();
   await subagentSessions();
   await completionUnreadChannel();

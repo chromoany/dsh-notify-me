@@ -240,6 +240,38 @@ async function main() {
     }
   }
 
+  // Host of 0.3.0-rc.1+: the status store became its own NESTED service
+  // (`uiSession.sessionStatus`, provided by dsh-client-ui-session-status). The
+  // parent uiSession keeps a live legacy `pendingInteractions` map and its
+  // scoped proxy refuses the plain nested property read, exactly like the real
+  // desktop shell — so the plugin has to reach the nested service through
+  // ctx.get(), not through `uiSession.sessionStatus`.
+  class FakeUiSessionNested extends Service {
+    constructor(ctx) {
+      super(ctx, 'uiSession');
+      this.legacySnapshot = new Map();
+      this.legacyListeners = new Set();
+      this.pendingInteractions = {
+        getSnapshot: () => this.legacySnapshot,
+        subscribe: (fn) => { this.legacyListeners.add(fn); return () => this.legacyListeners.delete(fn); },
+      };
+      // A nested service: cordis keys the reflector store by its full name.
+      const status = new Service(ctx, 'uiSession.sessionStatus');
+      status.snapshot = new Map();
+      status.listeners = new Set();
+      status.getSnapshot = () => status.snapshot;
+      status.subscribe = (fn) => { status.listeners.add(fn); return () => status.listeners.delete(fn); };
+      this.status = status;
+    }
+    get sessionStatus() {
+      throw new Error('cannot get property "uiSession.sessionStatus" without inject');
+    }
+    publish(map) {
+      this.status.snapshot = map;
+      for (const fn of [...this.status.listeners]) fn();
+    }
+  }
+
   const localeStub = {
     register() {}, bind: () => (k) => k,
     subscribe: () => () => {}, getSnapshot: () => ({ active: 'zh' }),
@@ -247,7 +279,8 @@ async function main() {
   };
   const slotsStub = { inject() {}, register() {} };
 
-  // mode: 'pendingInteractions' (0.1.2-0.1.5) | 'status' (0.1.6+) |
+  // mode: 'pendingInteractions' (0.1.2-0.1.5) | 'status' (0.1.6-0.2.x) |
+  // 'nested' (0.3.0+, nested uiSession.sessionStatus service) |
   // 'guarded' (0.2.x scoped proxy, nested read refused) | 'legacy'.
   async function runHost({ mode, withNotification }) {
     const b = bootBundle({ withNotification });
@@ -270,6 +303,10 @@ async function main() {
           ctx.provide('uiWorkspace', { openSession: (id) => { controller.opened.push(id); } });
         }
         if (mode === 'guarded') uiService = new FakeUiSessionGuarded(ctx);
+        if (mode === 'nested') {
+          uiService = new FakeUiSessionNested(ctx);
+          ctx.provide('uiWorkspace', { openSession: (id) => { controller.opened.push(id); } });
+        }
       },
     });
 
@@ -515,6 +552,84 @@ async function main() {
     await tick();
     assert(h.getTitle().indexOf('✅') === -1, 'opening the session releases the unread mark');
     console.log('completionUnread latch + release OK');
+  }
+
+  // ── 0.3.0+ host (nested uiSession.sessionStatus service) ─────────────
+  console.log('\n— real cordis host WITH the nested uiSession.sessionStatus service (0.3.0+) —');
+  {
+    const h = await runHost({ mode: 'nested', withNotification: true });
+    const dbg = h.win.__dshNotifyMe.debug();
+    assert(dbg.uiSession === 'bound',
+      'plugin must bind the nested status store (debug: ' + JSON.stringify(dbg) + ')');
+    assert(dbg.uiSessionSource === 'sessionStatus',
+      'debug must report sessionStatus for the nested service, got ' + dbg.uiSessionSource);
+    assert(h.uiService.legacyListeners.size === 0,
+      'the legacy pendingInteractions map must stay unused when the nested store exists');
+    console.log('watcher bound OK to the nested uiSession.sessionStatus service');
+
+    h.controller.setList({
+      ids: ['s1'], byId: {
+        s1: { running: true, displayTitle: '当前会话', retainedBy: { mainView: 1 } },
+      }, phase: 'ready',
+    });
+    h.controller.notifyList();
+    await tick();
+
+    // approval on a nested-status row -> one alert, marker, toast navigation
+    h.doc.hidden = true; h.doc.visibilityState = 'hidden';
+    const appr = new FakeApproval('approval:nested', 's1', 'pwsh', 'needs elevated shell');
+    h.uiService.publish(new Map([['s1', { running: true, pendingInteraction: appr, completionUnread: false }]]));
+    await tick();
+    const att = h.events.filter((e) => e.kind === 'attention');
+    assert(att.length === 1,
+      'nested-status approval must raise exactly one attention alert (got ' + att.length + ')');
+    assert(h.getTitle().indexOf('需要你') !== -1, 'tab marker set while the nested-status approval waits');
+    const toast = h.lastNotification();
+    assert(toast && toast.title.indexOf('审批') !== -1, 'the nested-status approval raised a clickable toast');
+    toast.onclick();
+    assert(h.controller.opened.length === 1 && h.controller.opened[0] === 's1',
+      'clicking the toast must open the alerted session, got ' + JSON.stringify(h.controller.opened));
+    console.log('nested-status approval alert OK:', JSON.stringify(att[0]));
+
+    h.uiService.publish(new Map([['s1', { running: true, pendingInteraction: null, completionUnread: false }]]));
+    await tick();
+    assert(h.getTitle().indexOf('需要你') === -1,
+      'tab marker cleared once the nested-status row answers');
+    console.log('nested-status answer released the marker OK');
+
+    // the completion-unread flag travels on the same nested rows, and the
+    // legacy map (which this host keeps live) must not double-report
+    await sleep(350); // outside the attention->done same-tick guard
+    h.doc.hidden = true; h.doc.visibilityState = 'hidden';
+    h.controller.setList({
+      ids: ['s1', 's2'], byId: {
+        s1: { running: false, displayTitle: '当前会话', retainedBy: { mainView: 1 } },
+        s2: { running: false, displayTitle: '后台任务', retainedBy: {} },
+      }, phase: 'ready',
+    });
+    h.controller.notifyList();
+    await tick();
+    h.events.length = 0;
+    h.uiService.publish(new Map([
+      ['s1', { running: false, pendingInteraction: null, completionUnread: false }],
+      ['s2', { running: false, pendingInteraction: null, completionUnread: true }],
+    ]));
+    await tick();
+    const done = h.events.filter((e) => e.kind === 'done');
+    assert(done.length === 1,
+      'nested-status completionUnread must report the finished background session once (got ' + done.length + ')');
+    assert(h.getTitle().indexOf('✅') !== -1, 'the nested-status unread completion marks the tab');
+    console.log('nested-status completionUnread alert OK:', JSON.stringify(done[0]));
+
+    // Real cordis hands back a fresh traceable proxy on every ctx.get() call,
+    // so the plugin's 1.5 s bind retry sees a different object each time. That
+    // must not be mistaken for a swapped store: dropping the subscription also
+    // drops the "already reported" ledger and re-announces this completion.
+    await sleep(1700);
+    const doneAfterRetry = h.events.filter((e) => e.kind === 'done');
+    assert(doneAfterRetry.length === 1,
+      'the 1.5 s bind retry must not re-announce the nested-status completion (got ' + doneAfterRetry.length + ')');
+    console.log('nested-status completion survives the bind retry without a duplicate OK');
   }
 
   // ── 0.2.x host whose nested sessionStatus read is refused (#68) ─────
