@@ -2215,8 +2215,8 @@ async function macHelperDiagnostics() {
   await sleep(40); // the settings page probes once on mount
   const text = boot.renderNow();
   assert(text.indexOf('macOS 通知助手') !== -1, 'the helper row renders on the desktop, got ' + text);
-  assert(text.indexOf('未编译（bash macos/build.sh）') !== -1,
-    'the row says the helper is not built, got ' + text);
+  assert(text.indexOf('助手缺失（bash macos/build.sh）') !== -1,
+    'the row says the helper is missing, got ' + text);
   assert(boot.debugNow().macNativeLast === null, 'a missing helper has no last run to show');
 
   const button = boot.find((n) => n.props && typeof n.props.onClick === 'function'
@@ -2227,7 +2227,7 @@ async function macHelperDiagnostics() {
   await sleep(40);
   assert(state.gets > getsBefore, 'pressing the button re-probes the host, got ' + state.gets);
   const refused = boot.renderNow();
-  assert(refused.indexOf('没找到 macOS 助手') !== -1,
+  assert(refused.indexOf('没找到 macOS 通知助手') !== -1,
     'the button names the missing helper instead of a generic failure, got ' + refused);
   assert(refused.indexOf('已发送测试提醒') === -1, 'no "sent" verdict survives a missing helper');
 

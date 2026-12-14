@@ -26,6 +26,8 @@
     "smoke/win-toast-test.mjs",
     "macos/DSHNotify.swift",
     "macos/build.sh",
+    "macos/icon.icns",
+    "macos/DSH Notify.app",
     "lib/mac-notify.js",
     "lib/win-toast.js",
     "lib/win-toast.ps1",

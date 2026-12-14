@@ -1,0 +1,51 @@
+# Build the universal macOS notification helper. The workflow only produces an
+# artifact: the committed app is refreshed by the maintainer from that artifact
+# so npm can ship a prebuilt bundle (issue #88) without needing Xcode locally.
+name: macos-helper
+
+on:
+  push:
+    paths:
+      - "macos/**"
+      - ".github/workflows/macos-helper.yml"
+  pull_request:
+    paths:
+      - "macos/**"
+      - ".github/workflows/macos-helper.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-helper-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build universal DSH Notify.app
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: bash macos/build.sh
+      - name: Verify universal binary and signature
+        run: |
+          set -euo pipefail
+          BIN="macos/DSH Notify.app/Contents/MacOS/dsh-notify"
+          file "$BIN"
+          lipo -info "$BIN"
+          lipo -info "$BIN" | grep -q "arm64"
+          lipo -info "$BIN" | grep -q "x86_64"
+          codesign --verify --deep --strict "macos/DSH Notify.app"
+      - name: Zip bundle
+        run: |
+          set -euo pipefail
+          find "macos/DSH Notify.app" -name .DS_Store -delete
+          ditto -c -k --keepParent "macos/DSH Notify.app" DSH-Notify-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DSH-Notify-macos
+          path: DSH-Notify-macos.zip
+          if-no-files-found: error
