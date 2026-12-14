@@ -6,11 +6,15 @@ name: macos-helper
 on:
   push:
     paths:
-      - "macos/**"
+      - "macos/*.swift"
+      - "macos/build.sh"
+      - "macos/icon.icns"
       - ".github/workflows/macos-helper.yml"
   pull_request:
     paths:
-      - "macos/**"
+      - "macos/*.swift"
+      - "macos/build.sh"
+      - "macos/icon.icns"
       - ".github/workflows/macos-helper.yml"
   workflow_dispatch:
 

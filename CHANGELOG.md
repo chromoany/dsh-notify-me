@@ -2,6 +2,27 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.12] — 2026-12-15
+
+macOS 桌面端装完插件还要自己装 Xcode Command Line Tools、再跑一次 `bash macos/build.sh` 才能弹系统通知，每次 npm 更新又会把本地编好的助手删掉（[#88](https://github.com/chromoany/dsh-notify-me/issues/88)，报告 IronManCantFix）。这一版把编好的通用助手直接放进 npm 包，装完即用。
+
+### 新增
+
+- **macOS 通知助手随 npm 包分发**（[#88](https://github.com/chromoany/dsh-notify-me/issues/88)）：`macos/DSH Notify.app` 改由 GitHub Actions 在 `macos-latest` 上构建——`swiftc` 分别编译 arm64 与 x86_64 后用 `lipo` 合成为通用二进制，工作流用 `lipo -info` 与 `codesign --verify --deep --strict` 校验后上传，产物提交进仓库。`package.json` 的 `files` 纳入整个 app；`macos/build.sh` 同步改为 universal 构建，并新增 `macos/icon.icns` 作为 CI 上没有 `/Applications/DeepSeek Harness.app` 时的图标来源。
+- 首次探测助手时若二进制存在但没有可执行位（Windows 上 `npm pack` 把文件存成 0644），宿主自动补上 0755，不再误报「助手缺失」。
+
+### 变更
+
+- 设置页的助手诊断与测试按钮文案（四语）改为「助手缺失」，并提示重装插件即可补回或跑 `bash macos/build.sh` 重建，不必重启宿主。
+
+### 测试
+
+- `smoke/smoke-test.cjs` 的 macOS 助手诊断用例跟随新文案更新断言。
+
+### 文档
+
+- 四份 README 同步：macOS 无需 Xcode Command Line Tools 与手动编译，npm 包自带预编译通用助手；删除或自建仍可运行 `bash macos/build.sh`。
+
 ## [1.28.11] — 2026-12-13
 
 DSH 0.3.0 发布后，插件在 `0.3.0-alpha.1` 上装都装不进去，装上之后「回复完成」又静默失效（[#84](https://github.com/chromoany/dsh-notify-me/issues/84)，报告 [Enough1122](https://github.com/Enough1122)；[#86](https://github.com/chromoany/dsh-notify-me/issues/86) 在 `0.3.0-rc.1` 上复现同一现象）。前者是安装门控，后者是宿主把状态表挪进了新包；修完这两处，真实宿主又露出第三处——服务代理每次取都是新对象，按对象判等会反复重绑并重复播报（[#85](https://github.com/chromoany/dsh-notify-me/pull/85) 的定位）。三处都落在「接口还在，但路换了」的边界上。
