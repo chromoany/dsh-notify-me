@@ -577,6 +577,8 @@ npm pack --dry-run               # 預覽釋出包
 <a href="https://github.com/glvaper"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/glvaper.png" width="40" height="40" alt="@glvaper" title="glvaper"></a>
 <a href="https://github.com/Enough1122"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/Enough1122.png" width="40" height="40" alt="@Enough1122" title="Enough1122"></a>
 <a href="https://github.com/YiWanZhouer"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/YiWanZhouer.png" width="40" height="40" alt="@YiWanZhouer" title="YiWanZhouer"></a>
+<a href="https://github.com/IronManCantFix"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/IronManCantFix.png" width="40" height="40" alt="@IronManCantFix" title="IronManCantFix"></a>
+<a href="https://github.com/xdedss"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/xdedss.png" width="40" height="40" alt="@xdedss" title="xdedss"></a>
 
 <details>
 <summary>展開</summary>
@@ -638,6 +640,8 @@ npm pack --dry-run               # 預覽釋出包
 | [@abworks-dev](https://github.com/abworks-dev) | [#85](https://github.com/chromoany/dsh-notify-me/pull/85)：0.3.0 的注入式讀法，以及真實 cordis 每次 `ctx.get()` 都回傳新的 traceable proxy、按物件判等會反覆重綁訂閱並重複播報的定位（1.28.11 採納其定位，讀法改為 `ctx.get` 全名） |
 | [@AlbertDope](https://github.com/AlbertDope) | [#86](https://github.com/chromoany/dsh-notify-me/issues/86)：`0.3.0-rc.1` 上外掛不載入、通知按鈕與設定入口一起消失的獨立報障（與 #84 同因，1.28.11 修復） |
 | [@YiWanZhouer](https://github.com/YiWanZhouer) | [#87](https://github.com/chromoany/dsh-notify-me/pull/87)：與維護者同向的 `ctx.get("uiSession.sessionStatus")` 修復、`0.3.0-rc.1` 隔離實測，以及真實 cordis 下巢狀服務的端到端用例（1.28.11 收編該用例，致謝） |
+| [@IronManCantFix](https://github.com/IronManCantFix) | [#88](https://github.com/chromoany/dsh-notify-me/issues/88)：macOS 是否必須自行編譯 App 的疑問，促成預編譯通用助手隨 npm 套件分發（1.28.12） |
+| [@xdedss](https://github.com/xdedss) | [#89](https://github.com/chromoany/dsh-notify-me/issues/89)：「回覆完成」提醒新增「從不提醒」選項的提案（1.28.13） |
 
 </details>
 

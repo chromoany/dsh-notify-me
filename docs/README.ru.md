@@ -669,6 +669,8 @@ npm pack --dry-run               # посмотреть, что попадёт �
 <a href="https://github.com/glvaper"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/glvaper.png" width="40" height="40" alt="@glvaper" title="glvaper"></a>
 <a href="https://github.com/Enough1122"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/Enough1122.png" width="40" height="40" alt="@Enough1122" title="Enough1122"></a>
 <a href="https://github.com/YiWanZhouer"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/YiWanZhouer.png" width="40" height="40" alt="@YiWanZhouer" title="YiWanZhouer"></a>
+<a href="https://github.com/IronManCantFix"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/IronManCantFix.png" width="40" height="40" alt="@IronManCantFix" title="IronManCantFix"></a>
+<a href="https://github.com/xdedss"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/xdedss.png" width="40" height="40" alt="@xdedss" title="xdedss"></a>
 
 <details>
 <summary>Показать</summary>
@@ -730,6 +732,8 @@ npm pack --dry-run               # посмотреть, что попадёт �
 | [@abworks-dev](https://github.com/abworks-dev) | [#85](https://github.com/chromoany/dsh-notify-me/pull/85): способ чтения через injection для 0.3.0 и находка, что настоящий cordis возвращает новый traceable proxy на каждый `ctx.get`, поэтому сравнение по объекту переподписывает подписку и повторяет одни и те же уведомления (в 1.28.11 принята диагностика, чтение по полному имени службы) |
 | [@AlbertDope](https://github.com/AlbertDope) | [#86](https://github.com/chromoany/dsh-notify-me/issues/86): независимый отчёт на `0.3.0-rc.1`: плагин не загружается, кнопки уведомлений и вход в настройки исчезают вместе (та же причина, что в #84; исправлено в 1.28.11) |
 | [@YiWanZhouer](https://github.com/YiWanZhouer) | [#87](https://github.com/chromoany/dsh-notify-me/pull/87): то же исправление `ctx.get("uiSession.sessionStatus")`, изолированная проверка на `0.3.0-rc.1` и сквозной кейс вложенной службы на настоящем cordis (кейс включён в 1.28.11, с благодарностью) |
+| [@IronManCantFix](https://github.com/IronManCantFix) | [#88](https://github.com/chromoany/dsh-notify-me/issues/88): спросил, нужно ли собирать приложение для macOS самому, — в итоге готовый универсальный помощник стал поставляться в npm-пакете (1.28.12) |
+| [@xdedss](https://github.com/xdedss) | [#89](https://github.com/chromoany/dsh-notify-me/issues/89): предложил добавить в настройках вариант «Никогда» для напоминаний «ответ готов» (1.28.13) |
 
 </details>
 

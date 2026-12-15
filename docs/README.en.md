@@ -577,6 +577,8 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 <a href="https://github.com/glvaper"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/glvaper.png" width="40" height="40" alt="@glvaper" title="glvaper"></a>
 <a href="https://github.com/Enough1122"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/Enough1122.png" width="40" height="40" alt="@Enough1122" title="Enough1122"></a>
 <a href="https://github.com/YiWanZhouer"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/YiWanZhouer.png" width="40" height="40" alt="@YiWanZhouer" title="YiWanZhouer"></a>
+<a href="https://github.com/IronManCantFix"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/IronManCantFix.png" width="40" height="40" alt="@IronManCantFix" title="IronManCantFix"></a>
+<a href="https://github.com/xdedss"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/xdedss.png" width="40" height="40" alt="@xdedss" title="xdedss"></a>
 
 <details>
 <summary>Show</summary>
@@ -638,6 +640,8 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 | [@abworks-dev](https://github.com/abworks-dev) | [#85](https://github.com/chromoany/dsh-notify-me/pull/85): an injection-based read for 0.3.0, and the finding that real cordis returns a fresh traceable proxy from every `ctx.get`, so identity checks keep re-binding the subscription and re-announcing the same completion (1.28.11 adopts the diagnosis; reads by full service name instead) |
 | [@AlbertDope](https://github.com/AlbertDope) | [#86](https://github.com/chromoany/dsh-notify-me/issues/86): an independent report on `0.3.0-rc.1` where the plugin does not load and the notification buttons plus the settings entry disappear together (same cause as #84, fixed in 1.28.11) |
 | [@YiWanZhouer](https://github.com/YiWanZhouer) | [#87](https://github.com/chromoany/dsh-notify-me/pull/87): the same `ctx.get("uiSession.sessionStatus")` fix, an isolated `0.3.0-rc.1` verification, and an end-to-end nested-service case on real cordis (the case is adopted in 1.28.11, with thanks) |
+| [@IronManCantFix](https://github.com/IronManCantFix) | [#88](https://github.com/chromoany/dsh-notify-me/issues/88): asked whether macOS requires building the app yourself, which led to shipping the prebuilt universal helper in the npm package (1.28.12) |
+| [@xdedss](https://github.com/xdedss) | [#89](https://github.com/chromoany/dsh-notify-me/issues/89): proposed a "never" option for reply-finished alerts in Settings (1.28.13) |
 
 </details>
 
