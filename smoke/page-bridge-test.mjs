@@ -472,6 +472,20 @@ try {
     presence.touch({ alive: false, external: { enabled: false, attention: true, done: true } });
     assert(presence.isAlive() === false && presence.externalAllowed('done') === false,
       'the switches survive the page release');
+    // The reply-finished policy rides the same heartbeat: "never" silences the
+    // host fallback's turn/end too, and an older page that never reports the
+    // field keeps the pre-policy behaviour (alerts allowed).
+    assert(presence.doneAlertsAllowed() === true, 'with no policy report yet the host may alert on turn/end');
+    presence.touch({ alive: false, donePolicy: 'never' });
+    assert(presence.doneAlertsAllowed() === false && presence.snapshot().donePolicy === 'never',
+      'the never policy reaches the host through the heartbeat (got ' + JSON.stringify(presence.snapshot()) + ')');
+    presence.touch({ alive: false, donePolicy: 'bogus' });
+    assert(presence.doneAlertsAllowed() === false,
+      'an unknown policy keeps the previous answer (got ' + JSON.stringify(presence.snapshot()) + ')');
+    presence.touch({ alive: false });
+    assert(presence.doneAlertsAllowed() === false, 'a beat without the policy field keeps the previous answer');
+    presence.touch({ alive: false, donePolicy: 'smart' });
+    assert(presence.doneAlertsAllowed() === true, 'a later policy replaces never, got ' + presence.snapshot().donePolicy);
   }
 
   // 16) Traditional Chinese is a language of its own on both sides: the page

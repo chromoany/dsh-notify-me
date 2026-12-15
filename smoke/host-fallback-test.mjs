@@ -593,6 +593,27 @@ try {
     globalThis.fetch = realFetch;
   }
 
+  // 16b) The reply-finished policy travels with the heartbeat as well: "never"
+  // keeps the host's turn/end fallback silent while approvals still go out.
+  {
+    const calls = captureFetch();
+    const hostHalf = bootHost(baseConfig({ turnEndThrottleMs: 0 }));
+    await hostHalf.beat(JSON.stringify({ alive: false, donePolicy: 'never', external: { enabled: true, attention: true, done: true } }));
+    hostHalf.emit(ALPHA, { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } });
+    hostHalf.emit(ALPHA, { type: 'approval/asked', data: { id: 'ap-never', toolName: 'shell' } });
+    await waitFor(() => calls.length === 1, 'an approval while reply-finished alerts are set to never');
+    await sleep(60);
+    assert(calls.length === 1 && JSON.parse(calls[0].body).type === 'warning',
+      'only the approval went out under the never policy, got ' + JSON.stringify(calls.map((c) => JSON.parse(c.body).type)));
+
+    // Leaving "never" lets a turn alert again: the last report wins.
+    calls.length = 0;
+    await hostHalf.beat(JSON.stringify({ alive: false, donePolicy: 'background', external: { enabled: true, attention: true, done: true } }));
+    hostHalf.emit(ALPHA, { type: 'turn/end', data: { turn: 2, reason: { kind: 'completed' } } });
+    await waitFor(() => calls.length === 1, 'a turn after the reply-finished policy left never');
+    globalThis.fetch = realFetch;
+  }
+
   // 18) A Goal turn is one round of a longer job, not an answer: the round
   // driver queues the next round as soon as the agent goes idle, and an
   // intermediate round usually writes no `goal/change` at all, so every round

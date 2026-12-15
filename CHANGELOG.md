@@ -2,6 +2,25 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.13] — 2026-12-15
+
+只想在需要自己操作时才被打扰，不想要每条「回复完成」通知（[#89](https://github.com/chromoany/dsh-notify-me/issues/89)，报告 [xdedss](https://github.com/xdedss)）。给「回复完成」提醒时机加一个「从不提醒」选项。
+
+### 新增
+
+- **「回复完成」新增「从不提醒」选项**（[#89](https://github.com/chromoany/dsh-notify-me/issues/89)）：设置页「『回复完成』什么时候提醒」下拉从三档变四档，选「从不提醒」后「回复完成」通知（含声音）永不发出；「需要你」的审批、提问提醒不受影响。`donePolicy` 取值新增 `"never"`，设置页「前台也提醒（一键）」仍按原逻辑派生（它只写 `"always"` 或 `"background"`）。
+- **宿主侧兜底跟着「从不提醒」**：心跳与释放体新增 `donePolicy` 字段，宿主侧 `turn/end` 推「回复完成」前检查它，`never` 时不推；审批照常推送。旧宿主不认识该字段时照旧按原有规则推送。
+
+### 测试
+
+- `smoke/smoke-test.cjs`：心跳与释放体断言补 `donePolicy`；新增「改策略立即补一次心跳」的用例；`donePolicyScopes()` 覆盖 `never` 下既不弹也不记；设置页用例覆盖四档选项与落盘。
+- `smoke/page-bridge-test.mjs`：`createPresence` 的 `donePolicy` 归一（`never` → `doneAlertsAllowed() === false`，未知/缺字段保留旧值，改回后恢复）。
+- `smoke/host-fallback-test.mjs`：`donePolicy: never` 时 `turn/end` 不投递、`approval/asked` 照常；改回后 `turn/end` 恢复。
+
+### 文档
+
+- 四份 README（`README.md` 与 `docs/README.{en,zh-TW,ru}.md`）与三份 `docs/console-config*.md`：提醒时机补「从不提醒」，心跳契约补 `donePolicy`，并说明宿主兜底 `turn/end` 同样遵守。
+
 ## [1.28.12] — 2026-12-15
 
 macOS 桌面端装完插件还要自己装 Xcode Command Line Tools、再跑一次 `bash macos/build.sh` 才能弹系统通知，每次 npm 更新又会把本地编好的助手删掉（[#88](https://github.com/chromoany/dsh-notify-me/issues/88)，报告 IronManCantFix）。这一版把编好的通用助手直接放进 npm 包，装完即用。

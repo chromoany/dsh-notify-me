@@ -3930,9 +3930,11 @@ async function hostBridgeLease() {
   // The host's fallback pushes only while this page is away, but it pushes to
   // the same endpoints these switches govern: 「转发外部通知」 off has to silence
   // it too, or closing the tab would deliver the alert the user just switched
-  // off. The muted-session list rides along for the same reason.
-  assert(Object.keys(hb0).sort().join(',') === 'alive,external,language,muted',
-    'the beat body is exactly {alive, external, language, muted}, got ' + Object.keys(hb0).sort().join(','));
+  // off. The muted-session list and the reply-finished policy ride along for
+  // the same reason.
+  assert(Object.keys(hb0).sort().join(',') === 'alive,donePolicy,external,language,muted',
+    'the beat body is exactly {alive, donePolicy, external, language, muted}, got ' + Object.keys(hb0).sort().join(','));
+  assert(hb0.donePolicy === 'background', 'the beat reports the default reply-finished policy, got ' + hb0.donePolicy);
   assert(JSON.stringify(hb0.external) === JSON.stringify({ enabled: false, attention: true, done: true }),
     'the beat reports the default forward switches (master off, both kinds on), got ' + JSON.stringify(hb0.external));
   assert(Array.isArray(hb0.muted) && hb0.muted.length === 0,
@@ -3970,8 +3972,8 @@ async function hostBridgeLease() {
   assert(aliveBeats(yes.calls).length === 4, 'the beat keeps its pace after the first, got ' + aliveBeats(yes.calls).length);
   assert(hb1.language === 'en', 'a pinned language reaches the host on the next beat, got ' + hb1.language);
   // Flipping every external-forward setting must not add or remove a field.
-  assert(Object.keys(hb1).sort().join(',') === 'alive,external,language,muted',
-    'the beat body stays {alive, external, language, muted} after the forward toggles change, got ' + Object.keys(hb1).sort().join(','));
+  assert(Object.keys(hb1).sort().join(',') === 'alive,donePolicy,external,language,muted',
+    'the beat body stays {alive, donePolicy, external, language, muted} after the forward toggles change, got ' + Object.keys(hb1).sort().join(','));
 
   // 2b) muting a session reaches the host on the next beat without waiting for
   //     the interval: the host filters its alerts on the last list it heard, so a
@@ -3985,6 +3987,15 @@ async function hostBridgeLease() {
     'the beat carries the pruned mute list, got ' + JSON.stringify(hbMute.muted));
   yes.api.setConfig({ mutedSessions: [] });
   await flush();
+
+  // 2d) the reply-finished policy reaches the host at once: "never" has to be
+  //     known before the tab closes, or the host fallback would keep alerting
+  //     on turn/end against the user's own setting.
+  yes.api.setConfig({ donePolicy: 'never' });
+  await flush();
+  const hbNever = JSON.parse(aliveBeats(yes.calls)[aliveBeats(yes.calls).length - 1].body);
+  assert(hbNever.donePolicy === 'never',
+    'a reply-finished policy change beats at once, got ' + hbNever.donePolicy);
   const hbUnmute = JSON.parse(aliveBeats(yes.calls)[aliveBeats(yes.calls).length - 1].body);
   assert(JSON.stringify(hbUnmute.muted) === '[]', 'unmuting clears the list on the next beat, got ' + JSON.stringify(hbUnmute.muted));
 
@@ -4132,8 +4143,9 @@ async function hostBridgeLease() {
   // that decide whether the host may push at all — otherwise the fallback would
   // use the answer from up to a beat ago, and "switch off, close the tab" would
   // still deliver one last alert.
-  assert(Object.keys(rel).sort().join(',') === 'alive,external,language',
-    'the release body is exactly {alive, external, language}, got ' + Object.keys(rel).sort().join(','));
+  assert(Object.keys(rel).sort().join(',') === 'alive,donePolicy,external,language',
+    'the release body is exactly {alive, donePolicy, external, language}, got ' + Object.keys(rel).sort().join(','));
+  assert(rel.donePolicy === bye.api.debug().donePolicy, 'the release carries the reply-finished policy, got ' + JSON.stringify(rel));
   assert(typeof rel.external === 'object' && rel.external !== null && typeof rel.external.enabled === 'boolean',
     'the release reports the forward switches, got ' + JSON.stringify(rel.external));
   assert(typeof bye.api.debug().hostBridge.lastBeaconAt === 'string', 'debug() timestamps the release');
@@ -4206,7 +4218,7 @@ async function hostBridgeLease() {
   for (const c of [...relayOnly.host.cleanups]) c();
   for (const c of [...denied.host.cleanups]) c();
   for (const c of [...deniedBare.host.cleanups]) c();
-  console.log('host bridge lease OK: probe-gated heartbeat, leaseMs/3 pace, {alive,language,muted} body, keepalive release, hidden-page deferral, 404/501/204 = unavailable vs 5xx/403/non-JSON = error with a named reason, relay survives a disabled fallback, bfcache restore re-probes');
+  console.log('host bridge lease OK: probe-gated heartbeat, leaseMs/3 pace, {alive,donePolicy,external,language,muted} body, keepalive release, hidden-page deferral, 404/501/204 = unavailable vs 5xx/403/non-JSON = error with a named reason, relay survives a disabled fallback, bfcache restore re-probes');
 }
 
 // ── 设置页：宿主侧兜底 / 同源中继状态行 ─────────────────────────────
@@ -4499,6 +4511,23 @@ function settingsAlertSetup() {
 
   base.press('审批通知上直接裁决');
   assert(base.configNow().quickActions === false, 'the quick-decision switch persisted');
+
+  // "reply finished" offers a fourth choice, "never", and the selection sticks.
+  const dsel = base.find((n) => n.type === 'select' && n.props && n.props['aria-label'] === '「回复完成」什么时候提醒');
+  assert(dsel, 'the reply-finished policy picker rendered');
+  const dvals = [];
+  base.walk(dsel, (n) => { if (n.type === 'option') dvals.push(n.props.value); });
+  assert(JSON.stringify(dvals) === JSON.stringify(['background', 'smart', 'always', 'never']),
+    'the picker lists background / smart / always / never (got ' + JSON.stringify(dvals) + ')');
+  const neverOpt = base.find((n) => n.type === 'option' && n.props && n.props.value === 'never');
+  assert(neverOpt && collectText(neverOpt).join('') === '从不提醒',
+    'the never option is labelled 从不提醒 (got ' + (neverOpt && collectText(neverOpt).join('')) + ')');
+  dsel.props.onChange({ currentTarget: { value: 'never' } });
+  base.renderNow();
+  assert(base.configNow().donePolicy === 'never', 'choosing never persisted, got ' + base.configNow().donePolicy);
+  assert(base.apiNow().debug().donePolicy === 'never', 'debug() reports the never policy');
+  const dsel2 = base.find((n) => n.type === 'select' && n.props && n.props['aria-label'] === '「回复完成」什么时候提醒');
+  assert(dsel2 && dsel2.props.value === 'never', 'the picker shows never after choosing it');
   base.cleanup();
 
   // A config written by 1.10.x still renders: the channel keys mean nothing now
@@ -4683,7 +4712,17 @@ async function donePolicyScopes() {
   events.length = 0;
   await finishCurrent();
   assert(events.filter((e) => e.kind === 'done').length === 1, 'always: even the conversation on screen alerts');
-  console.log('done-policy OK: background / smart / always behave as advertised');
+
+  // "never" stays quiet even when the user has left the page, where "background"
+  // would alert for any finish.
+  win.__dshNotifyMe.setConfig({ donePolicy: 'never' });
+  b.doc.hidden = true;
+  b.doc.visibilityState = 'hidden';
+  b.fireVisibility();
+  events.length = 0;
+  await finishOther();
+  assert(events.filter((e) => e.kind === 'done').length === 0, 'never: reply-finished stays silent even while away');
+  console.log('done-policy OK: background / smart / always / never behave as advertised');
 }
 
 // Whether a toast clears itself, and whether that depends on being present.

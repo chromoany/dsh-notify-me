@@ -12,7 +12,7 @@ window.__dshNotifyMe.setConfig({
   language: "auto",        // 'auto' follow the UI | 'zh' Simplified Chinese | 'zh-TW' Traditional Chinese | 'en' English | 'ru' Russian
   attentionHiddenOnly: false, // true = don't alert "needs you" while the page is visible
   currentHiddenOnly: true,    // true = waits in the conversation on screen keep only the title marker (replayed once away)
-  donePolicy: "background",   // "reply finished" policy: 'background' only when away | 'smart' quiet only for the open one | 'always' always alert
+  donePolicy: "background",   // "reply finished" policy: 'background' only when away | 'smart' quiet only for the open one | 'always' always alert | 'never' never alert
   idleMinutes: 3,             // minutes without keyboard/mouse input before "away" counts (0 = turn the idle rule off)
   autoDismiss: "present",     // toast auto-dismiss (the timer only; leftovers are withdrawn once you are back unless keepOnReturn is true): 'present' keep while away | 'always' always close | 'never' never close
   keepOnReturn: false,        // false = withdraw the leftovers when you come back; true = keep them until you dismiss or click Close
