@@ -12,7 +12,7 @@ window.__dshNotifyMe.setConfig({
   language: "auto",        // 'auto' 跟随界面 | 'zh' 简体中文 | 'zh-TW' 繁體中文 | 'en' English | 'ru' Русский
   attentionHiddenOnly: false, // true = 页面可见时「需要你」不提醒
   currentHiddenOnly: true,    // true = 当前对话的等待只留标题标记（人离开后补发）
-  donePolicy: "background",   // 「回复完成」策略：'background' 仅后台 | 'smart' 仅当前对话静默 | 'always' 总是提醒 | 'never' 从不提醒
+  donePolicy: "background",   // 「回复完成」策略：'background' 仅后台（窗口不在前台/页面隐藏/闲置超时才提醒，窗口在前台操作页面时不提醒，不分面板） | 'smart' 仅当前对话静默 | 'always' 总是提醒 | 'never' 从不提醒
   idleMinutes: 3,             // 超过多少分钟没有键鼠输入算「离开」（0 = 关掉闲置判定）
   autoDismiss: "present",     // 通知自动消失（只管定时关闭；回到页面时残留的通知默认收起，除非 keepOnReturn 为 true）：'present' 离开时保留 | 'always' 总是关闭 | 'never' 从不关闭
   keepOnReturn: false,        // false = 回到页面时收起残留通知；true = 保留，留到你点掉或点「关闭」
