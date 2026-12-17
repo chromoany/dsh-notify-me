@@ -2,6 +2,15 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.14] — 2026-12-18
+
+说明默认「仅后台」什么时候会提醒（[#90](https://github.com/chromoany/dsh-notify-me/issues/90)，报告 [flyneth](https://github.com/flyneth)）。只改文案与文档，提醒判定没有变化。
+
+### 文档
+
+- 四语设置页的「仅后台」说明补全：窗口不在前台、页面隐藏或闲置超时才算后台；窗口在前台操作页面（包括打开右侧面板或插件页）仍算在场，不弹「回复完成」提醒。
+- 四份 README 与三份 `docs/console-config*.md` 的「仅后台」定义同步写清「不分屏幕里是对话还是面板」，并说明需要前台提醒时改选「总是提醒」或「仅当前对话静默」。
+
 ## [1.28.13] — 2026-12-15
 
 只想在需要自己操作时才被打扰，不想要每条「回复完成」通知（[#89](https://github.com/chromoany/dsh-notify-me/issues/89)，报告 [xdedss](https://github.com/xdedss)）。给「回复完成」提醒时机加一个「从不提醒」选项。
