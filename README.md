@@ -233,7 +233,7 @@ dsh-notify-me 把「监督」和「守在屏幕前」解耦：只在真的出现
 
 ## 页面关闭后：宿主侧兜底与同源中继
 
-这两块能力住在宿主进程里（`lib/host-fallback.js`、`lib/relay.js`，都是包内的可选模块），默认关：没有配置时宿主不订阅任何会话事件，也不挂这两个模块的路由，只留抬窗、通知图标与页面桥三条固定路由（桥关闭时只回无正文的 204），提醒与去重行为不变。它们的配置写在 profile 的 patch 层，不在设置页里——它们让宿主替页面干活，不是浏览器偏好；设置页只如实显示探测到的状态。
+这两块能力住在宿主进程里（`lib/host-fallback.js`、`lib/relay.js`，都是包内的可选模块），默认关：没有配置时宿主不订阅任何会话事件，也不挂这两个模块的路由，只留抬窗、回复摘要、通知图标与页面桥四条固定路由（桥关闭时只回无正文的 204），提醒与去重行为不变。它们的配置写在 profile 的 patch 层，不在设置页里——它们让宿主替页面干活，不是浏览器偏好；设置页只如实显示探测到的状态。
 
 <details>
 <summary>宿主侧兜底：页面关闭后由宿主接着推</summary>
@@ -421,7 +421,7 @@ Windows 的激活顺序是实的：已经在前台就什么都不做（最常见
 
 那个头只是「这是页面发来的」标记，不是防线——DNS rebinding 的恶意页对目标地址而言是同源的，能带任意自定义头、也不触发预检。真正的闸门是三层：对端地址必须是 loopback，或恰好是监听器自己绑定的那个 IP；`Host` 必须是 loopback 名（`127.0.0.1` / `localhost` / `[::1]`，可带端口）或同一个绑定地址，因为壳转发时 `host` 已被删掉、由 fetch 按它拨号的 URL 重填，而 rebinding 的页面 Host 仍是攻击者域名；带了 `Origin` 就必须和 `Host` 同源。任一条不符回 `403`，`reason` 分别是 `bad-remote` / `bad-host` / `cross-origin`。`GET` 只回 `{ok, route, enabled, desktop, platform}`，装完可以先用浏览器打开确认路由在不在。400 毫秒内的重复调用合并成一次，脚本超过 8 秒没回话就 kill 掉按失败处理。
 
-这七条宿主路由（focus、macOS 通知、Windows Toast、页面桥接、host-fallback 健康探针、同源中继、通知图标）现在还共用一层 DSH 准入：宿主若提供 `connection` 服务，handler 会先调 `connection.requestRejection(req)`——DSH 自己的路由也走这里，包含 Host / Origin 围栏和浏览器登录态校验；它返回 401 / 403 就原样转发（`reason` 为 `unauthenticated` / `untrusted`），通过后才轮到上面这套插件自己的闸门。唯一的例外是页面桥接关闭时的那条状态探测：没有状态体可保护，`GET` / `HEAD` 的 `204`（以及 `POST` 的 `404`）在准入与插件闸门之前就答完。宿主没有这个服务（旧版 DSH、纯 Node、离线测试）时跳过前者、退回插件闸门，行为与之前相同。这一层收在 `lib/page-bridge.js` 的 `guardRequest()` 里。
+这八条宿主路由（focus、回复摘要、macOS 通知、Windows Toast、页面桥接、host-fallback 健康探针、同源中继、通知图标）现在还共用一层 DSH 准入：宿主若提供 `connection` 服务，handler 会先调 `connection.requestRejection(req)`——DSH 自己的路由也走这里，包含 Host / Origin 围栏和浏览器登录态校验；它返回 401 / 403 就原样转发（`reason` 为 `unauthenticated` / `untrusted`），通过后才轮到上面这套插件自己的闸门。唯一的例外是页面桥接关闭时的那条状态探测：没有状态体可保护，`GET` / `HEAD` 的 `204`（以及 `POST` 的 `404`）在准入与插件闸门之前就答完。宿主没有这个服务（旧版 DSH、纯 Node、离线测试）时跳过前者、退回插件闸门，行为与之前相同。这一层收在 `lib/page-bridge.js` 的 `guardRequest()` 里。
 
 抬不起来的几种场合与[已知限制](#已知限制)里列的一致（提权窗口、另一虚拟桌面、前台被反复抢走），一律如实回 `202`、对话照常切。`SW_HIDE` 到托盘的隐藏主窗原来直接回 `202`，1.21.0 起先 `SW_SHOW` 再走同一套激活步骤（[#40](https://github.com/chromoany/dsh-notify-me/issues/40)）。
 
@@ -497,7 +497,7 @@ Windows 的激活顺序是实的：已经在前台就什么都不做（最常见
 
 **提醒内容与时机**
 
-- `≥ 0.1.6`（含 `0.2.0-rc.2`、`0.2.1-rc.2`）的宿主快照不再提供 `nodes`。完成提醒缺摘要时，页面通过同源 `POST /__dsh-notify-me/reply-snippet` 请宿主从 `ctx.sessionQuery` 读会话日志，取最后一条 assistant 消息开头 80 字符（压成一行），Windows 原生 Toast 与页面通知都用这条摘要；macOS 桌面助手与中继仍由宿主在发送前补。宿主没有 `sessionQuery`、读日志失败或路由不可用时，正文只剩会话名，提醒照常触发。
+- `≥ 0.1.6`（含 `0.2.0-rc.2`、`0.2.1-rc.2`）的宿主快照不再提供 `nodes`。完成提醒缺摘要时，页面通过同源 `POST /__dsh-notify-me/reply-snippet` 请宿主从 `ctx.sessionQuery` 读会话日志，取最后一条 assistant 消息开头 80 字符（压成一行），Windows 原生 Toast 与页面通知都用这条摘要；macOS 桌面助手与中继仍由宿主在发送前补。路由与其他宿主路由共用本机闸门，只收 `POST`，请求体上限 16 KiB；宿主没有 `sessionQuery`、读日志失败或路由不可用时返回空文本，正文只剩会话名，提醒照常触发。
 - 标题标记由宿主与插件共同写 `document.title`：宿主重算标题时标记可能被覆盖，直到下一次提醒事件重新写成。
 - 「当前对话不弹通知」按「窗口是否在前台」判定：被别的应用盖住、切到别的应用、最小化都算后台；回到前台或重新有键鼠输入后恢复静默。
 - 按对话静音的标记注在宿主的 `sidebar.session.row.leading` 槽位，而宿主在「这条会话有运行状态」时用状态点占着这个位置，标记就不渲染——正在跑的后台任务看不到划掉的铃铛，停下后自动回来；静音本身不受影响。
