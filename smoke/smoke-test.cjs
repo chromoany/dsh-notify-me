@@ -3307,7 +3307,8 @@ async function externalWebhooks() {
   // probe, the heartbeat and the release beacon — and that traffic belongs to
   // the hostBridgeLease case, so the webhook assertions below count everything
   // else (Bark's delivery fallback is a GET off this route, and stays in).
-  const isProbe = (c) => c.url === HOST_BRIDGE_ROUTE;
+  const isProbe = (c) => c.url === HOST_BRIDGE_ROUTE
+    || c.url === '/__dsh-notify-me/reply-snippet';
   // A live probe-blind view. The cases reset the log with `.length = 0`, so the
   // view stays array-shaped: records are re-filtered from the underlying spy on
   // every read, and a reset skips everything recorded so far (the log only
@@ -5127,7 +5128,7 @@ async function mutedSessionsHonoured() {
     withNotification: true,
     extend(sandbox) {
       sandbox.fetch = (url, init) => {
-        calls.push({ url, init });
+        if (String(url) !== '/__dsh-notify-me/reply-snippet') calls.push({ url, init });
         return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
       };
     },
@@ -6013,6 +6014,121 @@ async function splitStatusProxyChurnHost() {
   for (const c of [...host.cleanups]) c();
 }
 
+// ── completion captions from the host's reply-snippet route (issue #91) ─────
+// Snapshots no longer carry message nodes, so Windows toasts and page
+// notifications ask the host to read the last reply instead of showing only
+// the conversation title. The page falls back to that label whenever the
+// request fails, returns nothing, or macOS native filling already applies.
+async function doneReplySnippetRoute() {
+  console.log('\n— completion caption from the host reply-snippet route (issue #91) —');
+  const SNIPPET_ROUTE = '/__dsh-notify-me/reply-snippet';
+  const MAC_ROUTE = '/__dsh-notify-me/mac-notify';
+
+  async function finishCase({ response, mac = false, nodes = [] } = {}) {
+    const reply = (status, body) => Promise.resolve({
+      ok: status >= 200 && status < 300,
+      status,
+      json: () => Promise.resolve(body),
+    });
+    const snippetCalls = [];
+    const fetchStub = (url, opts) => {
+      const u = String(url);
+      const method = (opts && opts.method) || 'GET';
+      if (u === SNIPPET_ROUTE) {
+        snippetCalls.push({ url: u, opts: opts || {} });
+        return typeof response === 'function' ? response() : Promise.resolve(response);
+      }
+      if (u.indexOf(MAC_ROUTE) !== -1) {
+        return method === 'GET'
+          ? reply(200, { ok: true, enabled: mac, click: null })
+          : reply(200, { ok: true, detail: 'OK' });
+      }
+      return reply(404, {});
+    };
+    const b = bootBundle({
+      withNotification: true,
+      extend(sandbox) {
+        sandbox.location = mac
+          ? { origin: 'dsh-app://app', protocol: 'dsh-app:' }
+          : { origin: 'http://127.0.0.1:3080', protocol: 'http:' };
+        sandbox.navigator = { ...(sandbox.navigator || {}), userAgent: mac ? MAC_UA : WINDOWS_UA };
+        sandbox.fetch = fetchStub;
+      },
+    });
+    const host = buildHost({ withSessionStatus: true, withWorkspace: true });
+    const { mod, win, doc, events } = b;
+    doc.hidden = true; doc.visibilityState = 'hidden';
+    mod.apply(host.ctx);
+    win.__dshNotifyMe.onEvent = (kind, payload) => events.push({ kind, ...payload });
+    win.__dshNotifyMe.setConfig({
+      sound: false, language: 'zh', enabled: true, idleMinutes: 0, donePolicy: 'always',
+    });
+    if (mac) await sleep(40);
+    const cur = { running: true, displayTitle: '当前会话', retainedBy: { mainView: 1 } };
+    host.setList({ ids: ['s1'], byId: { s1: cur }, phase: 'ready' });
+    host.notifyList();
+    host.setStatus(new Map([['s1', statusRow(null, { running: true })]]));
+    host.notifyStatus();
+    host.setFace({ sessionId: 's1', running: true, nodes });
+    host.notifyFace();
+    events.length = 0;
+    host.setFace({ sessionId: 's1', running: false, nodes });
+    host.notifyFace();
+    await sleep(40);
+    const done = events.filter((e) => e.kind === 'done');
+    for (const c of [...host.cleanups]) c();
+    return { done, snippetCalls };
+  }
+
+  const ok = await finishCase({
+    response: { ok: true, status: 200, json: () => Promise.resolve({ ok: true, text: '来自宿主的回复摘要' }) },
+  });
+  assert(ok.done.length === 1, 'the completion still alerts once, got ' + JSON.stringify(ok.done));
+  assert(ok.done[0].body === '当前会话\n来自宿主的回复摘要',
+    'the host reply becomes the second body line, got ' + JSON.stringify(ok.done[0].body));
+  assert(ok.snippetCalls.length === 1 && ok.snippetCalls[0].opts.method === 'POST',
+    'the page POSTs to the snippet route once, got ' + JSON.stringify(ok.snippetCalls));
+  assert(ok.snippetCalls[0].opts.body === JSON.stringify({ sessionId: 's1' }),
+    'the snippet request names the alerted session, got ' + ok.snippetCalls[0].opts.body);
+  assert(String((ok.snippetCalls[0].opts.headers || {})['content-type']).indexOf('application/json') === 0,
+    'the snippet request is JSON');
+
+  const refused = await finishCase({
+    response: { ok: false, status: 503, json: () => Promise.resolve({ ok: false }) },
+  });
+  assert(refused.done.length === 1 && refused.done[0].body === '当前会话',
+    'a non-OK snippet response falls back to the label only, got ' + JSON.stringify(refused.done));
+  assert(refused.snippetCalls.length === 1, 'the fallback still asked the route once');
+
+  const offline = await finishCase({ response: () => Promise.reject(new Error('offline')) });
+  assert(offline.done.length === 1 && offline.done[0].body === '当前会话',
+    'a rejected snippet request falls back to the label only, got ' + JSON.stringify(offline.done));
+
+  const empty = await finishCase({
+    response: { ok: true, status: 200, json: () => Promise.resolve({ ok: true, text: '' }) },
+  });
+  assert(empty.done.length === 1 && empty.done[0].body === '当前会话',
+    'an empty snippet falls back to the label only, got ' + JSON.stringify(empty.done));
+
+  const snapshot = await finishCase({
+    response: { ok: true, status: 200, json: () => Promise.resolve({ ok: true, text: '不应使用' }) },
+    nodes: [{ kind: 'assistant', blocks: [{ kind: 'text', text: '来自快照的摘要' }] }],
+  });
+  assert(snapshot.done.length === 1 && snapshot.done[0].body === '当前会话\n来自快照的摘要',
+    'a snippet the snapshot still carries wins without a route call, got ' + JSON.stringify(snapshot.done));
+  assert(snapshot.snippetCalls.length === 0,
+    'the snippet route is not called when the snapshot already has the reply');
+
+  const mac = await finishCase({
+    response: { ok: true, status: 200, json: () => Promise.resolve({ ok: true, text: '不应使用' }) },
+    mac: true,
+  });
+  assert(mac.done.length === 1 && mac.done[0].body === '当前会话',
+    'macOS native filling leaves the caption to the host helper, got ' + JSON.stringify(mac.done));
+  assert(mac.snippetCalls.length === 0, 'the macOS page does not call the snippet route');
+  console.log('reply-snippet route OK: host caption appended, failures and macOS fall back, snapshot still wins');
+}
+
 (async () => {
   await legacyHost();
   await currentHost();
@@ -6064,6 +6180,7 @@ await macHelperDiagnostics();
   mutedSessionsUi();
   await panelCoversConversation();
   await approvalBodyWhenButtonsImpossible();
+  await doneReplySnippetRoute();
   console.log('\nALL SMOKE TESTS PASSED ✔');
   // Exit explicitly: marker-release timers stay armed on purpose (they mirror
   // browser behaviour) and would otherwise hold the loop open.

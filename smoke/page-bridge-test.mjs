@@ -118,10 +118,11 @@ try {
   for (const config of [undefined, {}, { gateway: { target: 'https://gw.example/hook' } }, { hostFallback: { enabled: false } }]) {
     const dflt = boot(config);
     const label = JSON.stringify(config);
-    assert(dflt.routes.length === 3, 'a disabled composition registers the focus, icon and bridge routes (got ' + dflt.routes.length + ' for ' + label + ')');
+    assert(dflt.routes.length === 4, 'a disabled composition registers the focus, snippet, icon and bridge routes (got ' + dflt.routes.length + ' for ' + label + ')');
     assert(dflt.routes[0].path === host.FOCUS_ROUTE, 'that first route is the focus route');
-    assert(dflt.routes[1].path === host.ICON_ROUTE, 'the second is the notification icon, which needs no gateway');
-    assert(dflt.routes[2].path === BRIDGE, 'the third is the always-answered page bridge');
+    assert(dflt.routes[1].path === host.REPLY_SNIPPET_ROUTE, 'the second is the reply-snippet route');
+    assert(dflt.routes[2].path === host.ICON_ROUTE, 'the third is the notification icon, which needs no gateway');
+    assert(dflt.routes[3].path === BRIDGE, 'the fourth is the always-answered page bridge');
     assert(dflt.subscriptions.length === 0, 'a disabled composition subscribes to no session events');
     assert(dflt.warnings.length === 0, 'a disabled composition warns about nothing (got ' + JSON.stringify(dflt.warnings) + ')');
 
@@ -149,8 +150,8 @@ try {
   const fallbackOnly = boot({
     hostFallback: { enabled: true, target: 'https://gw.example/hook', credentialsFile: credFile, pageLeaseMs: 400 },
   });
-  assert(fallbackOnly.routes.length === 4,
-    'hostFallback adds the bridge and health routes only, next to focus and icon (got ' + fallbackOnly.routes.map((r) => r.path).join(', ') + ')');
+  assert(fallbackOnly.routes.length === 5,
+    'hostFallback adds the bridge and health routes only, next to focus, snippet and icon (got ' + fallbackOnly.routes.map((r) => r.path).join(', ') + ')');
   assert(fallbackOnly.subscriptions.filter((s) => s.type === 'session/event').length === 1,
     'hostFallback subscribes to the session feed once');
 

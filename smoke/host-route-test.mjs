@@ -24,6 +24,8 @@ const host = await import(pathToFileURL(path.join(ROOT, 'lib', 'index.js')).href
 assert(typeof host.apply === 'function' && host.name === 'dsh-notify-me', 'the host half exports a cordis plugin');
 assert(host.FOCUS_ROUTE === '/__dsh-notify-me/focus-window', 'FOCUS_ROUTE is the path the page posts to');
 assert(host.ICON_ROUTE === '/__dsh-notify-me/icon.png', 'ICON_ROUTE is where the toast icon is served from');
+assert(host.REPLY_SNIPPET_ROUTE === '/__dsh-notify-me/reply-snippet',
+  'REPLY_SNIPPET_ROUTE is the path the page posts to for a completion caption');
 
 // Minimal cordis stand-in: apply() only asks for a webServer service and an
 // effect(); register() hands back a disposer exactly like dsh-host-webserver.
@@ -46,12 +48,15 @@ const ctx = {
   },
 };
 host.apply(ctx);
-assert(routes.length === 3, 'the host half registers the focus, icon and page-bridge routes (got ' + routes.length + ')');
+assert(routes.length === 4,
+  'the host half registers the focus, snippet, icon and page-bridge routes (got ' + routes.length + ')');
 const focusRoute = routes.filter((r) => r.path === host.FOCUS_ROUTE)[0];
+const snippetRoute = routes.filter((r) => r.path === host.REPLY_SNIPPET_ROUTE)[0];
 const iconRoute = routes.filter((r) => r.path === host.ICON_ROUTE)[0];
 const bridgeRoute = routes.filter((r) => r.path === '/__dsh-notify-me/host-bridge')[0];
-assert(focusRoute && iconRoute && bridgeRoute, 'all three routes are registered under their paths');
+assert(focusRoute && snippetRoute && iconRoute && bridgeRoute, 'all four routes are registered under their paths');
 assert(focusRoute.kind === 'exact', 'the focus route is exact, got ' + focusRoute.kind);
+assert(snippetRoute.kind === 'exact', 'the snippet route is exact, got ' + snippetRoute.kind);
 assert(iconRoute.kind === 'exact', 'the icon route is exact, got ' + iconRoute.kind);
 assert(bridgeRoute.kind === 'exact', 'the bridge route is exact, got ' + bridgeRoute.kind);
 
@@ -69,16 +74,29 @@ function callRoute(spec, route = focusRoute) {
         done({ status: this.statusCode, headers: this.headers, body });
       },
     };
+    const listeners = {};
     const req = {
       method: spec.method,
       headers: Object.assign({ host: '127.0.0.1:3080' }, spec.headers || {}),
       socket: { remoteAddress: spec.remoteAddress || '127.0.0.1' },
       resume() {},
+      on(event, fn) {
+        (listeners[event] || (listeners[event] = [])).push(fn);
+        return req;
+      },
     };
     try {
       const out = route.handler(req, res);
       if (out && typeof out.catch === 'function') out.catch((e) => done({ error: String(e) }));
     } catch (e) { done({ error: String(e) }); }
+    // Body-reading routes attach their listeners synchronously inside the
+    // handler, so the stream arrives on the next turn.
+    setImmediate(() => {
+      if (spec.body !== undefined) {
+        for (const fn of listeners.data || []) fn(Buffer.from(String(spec.body)));
+      }
+      for (const fn of listeners.end || []) fn();
+    });
   });
 }
 
@@ -105,6 +123,75 @@ assert(bridgeProbe.status === 204, 'the disabled page bridge answers GET with 20
 assert(bridgeProbe.body === null, 'the 204 carries no body (got ' + JSON.stringify(bridgeProbe.body) + ')');
 const bridgeBeat = await callRoute({ method: 'POST', headers: { 'x-dsh-notify-me-page': 'bridge' } }, bridgeRoute);
 assert(bridgeBeat.status === 404, 'a POST to the disabled page bridge is 404 (got ' + bridgeBeat.status + ')');
+
+// The completion-caption route (issue #91): the page asks the host for the last
+// reply's first line when its snapshot has no message nodes. It is local-only,
+// POST-only, and answers an unreadable or absent session with empty text rather
+// than failing the alert.
+const snippetGet = await callRoute({ method: 'GET' }, snippetRoute);
+assert(snippetGet.status === 405, 'a GET on the snippet route answers 405 (got ' + snippetGet.status + ')');
+const snippetForeign = await callRoute({
+  method: 'POST',
+  headers: { host: 'evil.example' },
+  body: JSON.stringify({ sessionId: 's1' }),
+}, snippetRoute);
+assert(snippetForeign.status === 403 && snippetForeign.body && snippetForeign.body.reason === 'bad-host',
+  'a foreign Host is refused on the snippet route (got ' + snippetForeign.status + ' ' + JSON.stringify(snippetForeign.body) + ')');
+const snippetBadJson = await callRoute({ method: 'POST', body: '{' }, snippetRoute);
+assert(snippetBadJson.status === 400 && snippetBadJson.body && snippetBadJson.body.reason === 'invalid-json',
+  'invalid JSON is refused on the snippet route (got ' + snippetBadJson.status + ' ' + JSON.stringify(snippetBadJson.body) + ')');
+const snippetTooLarge = await callRoute({
+  method: 'POST',
+  body: JSON.stringify({ sessionId: 's1', padding: 'x'.repeat(17 * 1024) }),
+}, snippetRoute);
+assert(snippetTooLarge.status === 413 && snippetTooLarge.body && snippetTooLarge.body.reason === 'body-too-large',
+  'an oversized snippet request is refused with 413 (got ' + snippetTooLarge.status + ' ' + JSON.stringify(snippetTooLarge.body) + ')');
+const snippetNoService = await callRoute({
+  method: 'POST',
+  body: JSON.stringify({ sessionId: 's1' }),
+}, snippetRoute);
+assert(snippetNoService.status === 200 && snippetNoService.body && snippetNoService.body.ok === true &&
+  snippetNoService.body.text === '',
+  'without sessionQuery the snippet route answers 200 with empty text (got ' + snippetNoService.status + ' ' + JSON.stringify(snippetNoService.body) + ')');
+const snippetReads = [];
+ctx.get = (name) => name === 'sessionQuery' ? {
+  readSession(sessionId) {
+    snippetReads.push(sessionId);
+    if (sessionId === 'broken') throw new Error('unreadable');
+    if (sessionId !== 's1') return Promise.resolve({ events: [] });
+    return Promise.resolve({
+      events: [{
+        type: 'assistant/message',
+        data: { message: { content: [{ type: 'text', text: 'first line\nsecond line' }] } },
+      }],
+    });
+  },
+} : undefined;
+const snippetOk = await callRoute({
+  method: 'POST',
+  body: JSON.stringify({ sessionId: 's1' }),
+}, snippetRoute);
+assert(snippetOk.status === 200 && snippetOk.body && snippetOk.body.ok === true &&
+  snippetOk.body.text === 'first line second line',
+  'the snippet route returns the last reply as one line (got ' + snippetOk.status + ' ' + JSON.stringify(snippetOk.body) + ')');
+assert(snippetReads.length === 1 && snippetReads[0] === 's1',
+  'the snippet route reads the session named in the request (saw ' + JSON.stringify(snippetReads) + ')');
+const snippetEmpty = await callRoute({
+  method: 'POST',
+  body: JSON.stringify({ sessionId: 's2' }),
+}, snippetRoute);
+assert(snippetEmpty.status === 200 && snippetEmpty.body && snippetEmpty.body.text === '',
+  'a session without a reply yields empty text (got ' + snippetEmpty.status + ' ' + JSON.stringify(snippetEmpty.body) + ')');
+const snippetBroken = await callRoute({
+  method: 'POST',
+  body: JSON.stringify({ sessionId: 'broken' }),
+}, snippetRoute);
+assert(snippetBroken.status === 200 && snippetBroken.body && snippetBroken.body.text === '',
+  'a throwing reader yields empty text instead of an error (got ' + snippetBroken.status + ' ' + JSON.stringify(snippetBroken.body) + ')');
+const snippetMissingId = await callRoute({ method: 'POST', body: JSON.stringify({}) }, snippetRoute);
+assert(snippetMissingId.status === 200 && snippetMissingId.body && snippetMissingId.body.text === '',
+  'a missing sessionId yields empty text (got ' + snippetMissingId.status + ' ' + JSON.stringify(snippetMissingId.body) + ')');
+console.log('host snippet route OK: exact, POST-only, gated, local reply excerpt, failures yield empty text');
 
 // The gate: the route answers plain HTTP on the host port, and a DNS-rebinding
 // page reaches that port while looking same-origin to the browser, so it can

@@ -2,6 +2,21 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.15] — 2026-12-20
+
+Windows 原生 Toast 与页面通知的「回复完成」提醒只有会话标题，看不到回复摘要（[#91](https://github.com/chromoany/dsh-notify-me/issues/91)，报告 [xuduanfeng](https://github.com/xuduanfeng)）。页面侧快照不再携带 assistant 文本，改由宿主补齐摘要。
+
+### 修复
+
+- **页面完成提醒向宿主补回复摘要**（[#91](https://github.com/chromoany/dsh-notify-me/issues/91)）：`lib/client.js` 的 `fireDone()` 在没有摘要、会话已知且不是 macOS 桌面助手通道时，`POST /__dsh-notify-me/reply-snippet` 读取该会话最后一条 assistant 消息开头（80 字符，压成一行），把摘要接在会话名下一行；请求失败、正文为空或服务缺失时保持原来只有会话名的正文。Windows 原生 Toast、页面通知与 Service Worker 退路都适用；快照已带摘要时继续优先用快照，macOS 桌面助手仍由宿主自己补。
+- **宿主新增回复摘要路由**：`lib/index.js` 注册 `POST /__dsh-notify-me/reply-snippet`，走 `guardRequest` 本机闸门、只接受 POST、最多 16 KiB JSON，调用现有的 `replySnippet(ctx, sessionId)`（宿主自己的 `sessionQuery` 读会话日志）；没有该服务、读日志失败或没有文本时返回 `{ ok: true, text: "" }`，不抛错。中继与 macOS 助手的补摘要逻辑不变。
+
+### 测试
+
+- `smoke/smoke-test.cjs` 新增 `doneReplySnippetRoute()`：成功把宿主摘要拼成第二行、非 200 / 网络失败 / 空文本回退为只有会话名、快照带摘要时不请求路由、macOS 桌面不请求路由。
+- `smoke/host-route-test.mjs` 新增摘要路由断言：只接受 POST、本机 Host 闸门、坏 JSON `400`、超限 `413`、摘要压成一行、缺 `sessionQuery` / 空会话 / 读取抛错返回 200 空文本、缺 `sessionId` 返回空文本。
+- `smoke/page-bridge-test.mjs` 更新禁用与仅宿主兜底组合下的路由数量断言。
+
 ## [1.28.14] — 2026-12-18
 
 说明默认「仅后台」什么时候会提醒（[#90](https://github.com/chromoany/dsh-notify-me/issues/90)，报告 [flyneth](https://github.com/flyneth)）。只改文案与文档，提醒判定没有变化。
