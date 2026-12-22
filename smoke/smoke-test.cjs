@@ -1241,6 +1241,120 @@ async function dockBadgeHostFailures() {
   console.log('dock badge containment OK: throwing store recorded, repaint survives, half API clears with setAppBadge(0)');
 }
 
+// A selected conversation is only truly "on screen" while the window is visible
+// and focused. Once the user switches to another app, minimises DSH, or goes
+// idle, its pending wait and completion-unread must join the badge count;
+// otherwise a single-conversation user never sees a completion badge at all.
+async function dockBadgeWhileAway() {
+  console.log('\n— dock badge: the current conversation counts once the window is away —');
+  const painted = [];
+  const b = bootBundle({
+    extend(sandbox) {
+      sandbox.navigator = {
+        setAppBadge(n) { painted.push(n); },
+        clearAppBadge() { painted.push(0); },
+      };
+    },
+  });
+  const host = buildHost({ withSessionStatus: true, withWorkspace: true });
+  const cur = { running: false, displayTitle: '当前会话', retainedBy: { mainView: 1 } };
+  const other = { running: false, displayTitle: '另一个', retainedBy: {} };
+  b.mod.apply(host.ctx);
+  // Keep approvals from being queued behind currentHiddenOnly, so the idle
+  // timer is controlled by this case rather than by a quieted-alert re-arm.
+  b.win.__dshNotifyMe.setConfig({ sound: false, currentHiddenOnly: false, attentionHiddenOnly: false, donePolicy: 'always' });
+  host.setList({ ids: ['s1', 's2'], byId: { s1: cur, s2: other }, phase: 'ready', projectionsBySession: {} });
+  host.notifyList();
+  assert(painted.length >= 1 && painted[0] === 0, 'boot clears a stale badge, got ' + JSON.stringify(painted));
+
+  const last = () => painted[painted.length - 1];
+  const approval = question('question:badge-away1', { sessionId: 's1' });
+  host.setStatus(new Map([
+    ['s1', statusRow(approval, {})],
+    ['s2', statusRow(null, { running: false })],
+  ]));
+  host.notifyStatus();
+  assert(last() === 0, 'a pending approval on the focused conversation is already in view, got ' + JSON.stringify(painted));
+
+  // Blur: document.visibilityState is still visible, but the window is behind
+  // another app. The selected conversation must now count.
+  b.setWindowFocus(false);
+  assert(last() === 1, 'losing focus puts the current conversation pending approval on the badge, got ' + JSON.stringify(painted));
+  assert(b.win.__dshNotifyMe.debug().dockBadgeCount === 1, 'debug reports the painted away count');
+
+  // Another waiting conversation still adds to it; focusing drops only the
+  // conversation now in front, leaving the other one on the icon.
+  host.setStatus(new Map([
+    ['s1', statusRow(approval, {})],
+    ['s2', statusRow(null, { running: false, completionUnread: true })],
+  ]));
+  host.notifyStatus();
+  assert(last() === 2, 'the away current conversation and another unread one count as 2, got ' + JSON.stringify(painted));
+  b.setWindowFocus(true);
+  assert(last() === 1, 'refocusing removes only the current conversation from the count, got ' + JSON.stringify(painted));
+  host.setStatus(new Map([
+    ['s1', statusRow(approval, {})],
+    ['s2', statusRow(null, { running: false })],
+  ]));
+  host.notifyStatus();
+  assert(last() === 0, 'clearing the other unread leaves nothing while the current one is focused, got ' + JSON.stringify(painted));
+
+  // The DSH 0.3 status table marks the current open conversation
+  // completion-unread when the window is not visible+focused. That single row
+  // is exactly the reported single-conversation background completion case.
+  b.setWindowFocus(false);
+  host.setStatus(new Map([
+    ['s1', statusRow(null, { running: false })],
+    ['s2', statusRow(null, { running: false })],
+  ]));
+  host.notifyStatus();
+  assert(last() === 0, 'nothing pending or unread leaves the badge clear, got ' + JSON.stringify(painted));
+  host.setStatus(new Map([
+    ['s1', statusRow(null, { running: false, completionUnread: true })],
+    ['s2', statusRow(null, { running: false })],
+  ]));
+  host.notifyStatus();
+  assert(last() === 1, 'the current conversation finishing in the background paints 1, got ' + JSON.stringify(painted));
+  // Returning to the window hides the current row immediately, even before the
+  // host clears its reading record; the badge must not linger.
+  b.setWindowFocus(true);
+  assert(last() === 0, 'refocusing clears the current conversation badge immediately, got ' + JSON.stringify(painted));
+  host.setStatus(new Map([
+    ['s1', statusRow(null, { running: false })],
+    ['s2', statusRow(null, { running: false })],
+  ]));
+  host.notifyStatus();
+  assert(last() === 0, 'the host acknowledgement keeps the focused badge clear, got ' + JSON.stringify(painted));
+
+  // Minimised/fully hidden while the last known focus state is still true.
+  host.setStatus(new Map([
+    ['s1', statusRow(approval, {})],
+    ['s2', statusRow(null, { running: false })],
+  ]));
+  host.notifyStatus();
+  assert(last() === 0, 'a focused pending approval does not count before hiding, got ' + JSON.stringify(painted));
+  b.doc.hidden = true; b.doc.visibilityState = 'hidden';
+  b.fireVisibility();
+  assert(last() === 1, 'hiding the window counts the current pending approval, got ' + JSON.stringify(painted));
+  b.doc.hidden = false; b.doc.visibilityState = 'visible';
+  b.fireVisibility();
+  assert(last() === 0, 'showing the window again drops the current conversation, got ' + JSON.stringify(painted));
+
+  // Idle away while focused: the host still considers the row read, but a
+  // pending request on it must start counting once the plugin calls the user away.
+  b.win.__dshNotifyMe.setConfig({ idleMinutes: 0.0005 });
+  b.fireActivity();
+  assert(last() === 0, 'fresh input keeps the focused pending approval out of the count, got ' + JSON.stringify(painted));
+  await sleep(180);
+  assert(b.win.__dshNotifyMe.debug().away === true, 'the focused window has gone idle');
+  assert(last() === 1, 'running out the idle clock counts the current pending approval, got ' + JSON.stringify(painted));
+  b.fireActivity();
+  assert(last() === 0, 'new input after idling clears the current conversation again, got ' + JSON.stringify(painted));
+  b.win.__dshNotifyMe.setConfig({ idleMinutes: 0 });
+  for (const c of [...host.cleanups]) c();
+  console.log('dock badge away OK: current session counts on blur/hide/idle, clears on return');
+}
+
 // A Goal session ends a turn per round: the round driver queues the next turn
 // as soon as the agent goes idle, and an intermediate round usually writes no
 // `goal/change` at all. The host's goal projection is what says whether the job
@@ -6181,6 +6295,7 @@ async function doneReplySnippetRoute() {
   await completionUnreadChannel();
   await dockBadgeChannel();
   await dockBadgeHostFailures();
+  await dockBadgeWhileAway();
   await goalRoundsSilent();
   await quickActionsHost();
   await desktopRaiseChannel();
