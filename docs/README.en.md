@@ -29,6 +29,7 @@ A notification plugin for DSH Web / Desktop, so you can afford to keep full acce
 - **When you walk off but the window stays in front:** over 3 minutes without input counts as away, and the alert still fires as usual; the toast that arrived does not clear itself before you come back, and is withdrawn the moment you are back at the page (taskbar, Alt-Tab or the toast itself) — turn on "keep alerts when you come back" to let it wait there instead.
 - **When you leave your computer:** optionally forward alerts to Discord, Bark, Gotify, Feishu group bots, ServerChan, WxPusher, Telegram, or your own webhook.
 - **Without watching the sidebar:** a taskbar or Dock badge shows how many conversations are waiting for you (on by default); opening one, answering the wait or muting it drops the number, and platforms without the badge API draw nothing.
+- **See who is waiting:** the sidebar's Pending page lists conversations with a pending request or a finished, unread reply, names the reason (approval, plan review, question, or reply finished) and its workspace, and jumps to a conversation when you click a row or Open next. Muted conversations stay out.
 - **When you close the page entirely:** optional host-side fallback — with no page open the host process keeps pushing "needs you" / "reply finished" to your gateway; or turn on just the same-origin relay so the page can reach an authenticated gateway. Both are off by default and configured in the profile's patch layer (see [After the page closes: host-side fallback and the same-origin relay](#after-the-page-closes-host-side-fallback-and-the-same-origin-relay)).
 
 ## UI Preview
@@ -579,6 +580,9 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 <a href="https://github.com/YiWanZhouer"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/YiWanZhouer.png" width="40" height="40" alt="@YiWanZhouer" title="YiWanZhouer"></a>
 <a href="https://github.com/IronManCantFix"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/IronManCantFix.png" width="40" height="40" alt="@IronManCantFix" title="IronManCantFix"></a>
 <a href="https://github.com/xdedss"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/xdedss.png" width="40" height="40" alt="@xdedss" title="xdedss"></a>
+<a href="https://github.com/ttxs69"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/ttxs69.png" width="40" height="40" alt="@ttxs69" title="ttxs69"></a>
+<a href="https://github.com/JackyIsJacky"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/JackyIsJacky.png" width="40" height="40" alt="@JackyIsJacky" title="JackyIsJacky"></a>
+<a href="https://github.com/magirisyang"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/magirisyang.png" width="40" height="40" alt="@magirisyang" title="magirisyang"></a>
 
 <details>
 <summary>Show</summary>
@@ -642,6 +646,9 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 | [@YiWanZhouer](https://github.com/YiWanZhouer) | [#87](https://github.com/chromoany/dsh-notify-me/pull/87): the same `ctx.get("uiSession.sessionStatus")` fix, an isolated `0.3.0-rc.1` verification, and an end-to-end nested-service case on real cordis (the case is adopted in 1.28.11, with thanks) |
 | [@IronManCantFix](https://github.com/IronManCantFix) | [#88](https://github.com/chromoany/dsh-notify-me/issues/88): asked whether macOS requires building the app yourself, which led to shipping the prebuilt universal helper in the npm package (1.28.12) |
 | [@xdedss](https://github.com/xdedss) | [#89](https://github.com/chromoany/dsh-notify-me/issues/89): proposed a "never" option for reply-finished alerts in Settings (1.28.13) |
+| [@ttxs69](https://github.com/ttxs69) | [#92](https://github.com/chromoany/dsh-notify-me/pull/92): traced missing fallback alerts on self-hosted Bark servers (no CORS / OPTIONS route, no raw JSON body on its V1 handler) and patched the opaque fallback to send a form |
+| [@JackyIsJacky](https://github.com/JackyIsJacky) | [#93](https://github.com/chromoany/dsh-notify-me/issues/93): asked for a way to tell which conversations in multiple workspaces are waiting, leading to the Pending page in the sidebar |
+| [@magirisyang](https://github.com/magirisyang) | [#94](https://github.com/chromoany/dsh-notify-me/issues/94) / [#95](https://github.com/chromoany/dsh-notify-me/pull/95): reported the active conversation missing from the Windows taskbar badge once the window loses focus or is minimized, and patched badge accounting on focus, visibility and idle changes |
 
 </details>
 

@@ -29,6 +29,7 @@
 - **Вы отошли, а окно осталось открытым** — если окно на переднем плане, но ввода с клавиатуры и мыши нет больше трёх минут, это тоже считается отсутствием, и напоминания работают как обычно. Пришедшее уведомление никуда не исчезает до вашего возвращения и закрывается, когда вы возвращаетесь на страницу (клик по панели задач, Alt+Tab, клик по самому уведомлению). Если хотите, чтобы оно осталось и после возврата, включите «Оставлять уведомления при возврате».
 - **Вы уходите от компьютера** — уведомления можно пересылать в Discord, Bark, Gotify, бот группы Feishu, ServerChan, WxPusher, Telegram или на свой вебхук.
 - **Следить за боковой панелью не нужно** — на иконке в панели задач или Dock стоит счётчик сессий, которые вас ждут (включён по умолчанию). Открыли сессию, ответили или отключили уведомления — число уменьшится само. Если в системе нет API для метки, счётчик просто не рисуется.
+- **Видно, кто именно ждёт** — страница «Ожидают» в боковой панели собирает сессии, где нужен ваш ответ или ответ готов, но не прочитан: причина (одобрение, проверка плана, вопрос, готовый ответ) и рабочая область подписаны. Клик по строке или «Открыть следующий» открывает нужную сессию; сессии с отключёнными уведомлениями в список не попадают.
 - **Даже если страница закрыта** — можно включить резервную отправку с хоста: пока страницы нет, процесс хоста продолжает слать «нужен ответ» и «ответ готов» на ваш шлюз. Или включить только ретранслятор того же origin, чтобы страница достучалась до шлюза, которому нужна аутентификация. Обе возможности по умолчанию выключены и настраиваются в патч-слое профиля (см. [Когда страница закрыта: резервная отправка с хоста и ретранслятор того же origin](#когда-страница-закрыта-резервная-отправка-с-хоста-и-ретранслятор-того-же-origin)).
 
 ## Как это выглядит
@@ -671,6 +672,9 @@ npm pack --dry-run               # посмотреть, что попадёт �
 <a href="https://github.com/YiWanZhouer"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/YiWanZhouer.png" width="40" height="40" alt="@YiWanZhouer" title="YiWanZhouer"></a>
 <a href="https://github.com/IronManCantFix"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/IronManCantFix.png" width="40" height="40" alt="@IronManCantFix" title="IronManCantFix"></a>
 <a href="https://github.com/xdedss"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/xdedss.png" width="40" height="40" alt="@xdedss" title="xdedss"></a>
+<a href="https://github.com/ttxs69"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/ttxs69.png" width="40" height="40" alt="@ttxs69" title="ttxs69"></a>
+<a href="https://github.com/JackyIsJacky"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/JackyIsJacky.png" width="40" height="40" alt="@JackyIsJacky" title="JackyIsJacky"></a>
+<a href="https://github.com/magirisyang"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/magirisyang.png" width="40" height="40" alt="@magirisyang" title="magirisyang"></a>
 
 <details>
 <summary>Показать</summary>
@@ -734,6 +738,9 @@ npm pack --dry-run               # посмотреть, что попадёт �
 | [@YiWanZhouer](https://github.com/YiWanZhouer) | [#87](https://github.com/chromoany/dsh-notify-me/pull/87): то же исправление `ctx.get("uiSession.sessionStatus")`, изолированная проверка на `0.3.0-rc.1` и сквозной кейс вложенной службы на настоящем cordis (кейс включён в 1.28.11, с благодарностью) |
 | [@IronManCantFix](https://github.com/IronManCantFix) | [#88](https://github.com/chromoany/dsh-notify-me/issues/88): спросил, нужно ли собирать приложение для macOS самому, — в итоге готовый универсальный помощник стал поставляться в npm-пакете (1.28.12) |
 | [@xdedss](https://github.com/xdedss) | [#89](https://github.com/chromoany/dsh-notify-me/issues/89): предложил добавить в настройках вариант «Никогда» для напоминаний «ответ готов» (1.28.13) |
+| [@ttxs69](https://github.com/ttxs69) | [#92](https://github.com/chromoany/dsh-notify-me/pull/92): нашёл причину пропажи резервных уведомлений на собственном сервере Bark (нет маршрута CORS / OPTIONS и чтения сырого JSON в обработчике V1) и предложил отправлять непрозрачный резервный запрос формой |
+| [@JackyIsJacky](https://github.com/JackyIsJacky) | [#93](https://github.com/chromoany/dsh-notify-me/issues/93): попросил список, по которому в нескольких рабочих областях видно, какая именно сессия ждёт ответа; это привело к странице «Ожидают» в боковой панели |
+| [@magirisyang](https://github.com/magirisyang) | [#94](https://github.com/chromoany/dsh-notify-me/issues/94) / [#95](https://github.com/chromoany/dsh-notify-me/pull/95): сообщил, что активная сессия не попадает в счётчик на панели задач Windows после потери фокуса или сворачивания, и предложил пересчитывать счётчик при смене фокуса, видимости и простоя |
 
 </details>
 

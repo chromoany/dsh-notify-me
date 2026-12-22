@@ -29,6 +29,7 @@ DSH Web / Desktop 的通知插件，讓你敢不開完整存取，也不必一�
 - **人走開但視窗沒走**：視窗留在最前台、人卻離開座位，超過 3 分鐘沒有輸入也算離開，該提醒的照常提醒；收到的那條通知不會在你回來之前自己消失，一回到頁面（點工作列、Alt+Tab、點通知都算）就收起（想讓它在回到頁面後繼續留著，開啟「回到頁面也保留提醒」）。
 - **離開電腦時**：可選轉發到 Discord、Bark、Gotify、飛書群機器人、Server酱、WxPusher、Telegram 或自己的 Webhook。
 - **不用盯著側欄**：工作列 / Dock 圖示帶角標，顯示還有幾個對話在等你（預設開）；開啟對話、答掉等待或把它靜音，數字就自己降下去，平台沒有角標介面時不畫。
+- **找到是誰在等你**：側欄的「待處理」頁把有待答請求或回覆完成但未讀的對話列在一起，標出是待核准、方案待確認、待回答還是回覆已完成，以及它所屬的工作區；點一列或「開啟下一個」就回到對應對話，靜音對話不會出現。
 - **連頁面都關掉時**：可選讓宿主行程兜底——頁面不在時宿主繼續把「需要你操作」「回覆完成」推到你的閘道；也可以只開同源中繼，讓頁面夠到要認證的閘道。兩項預設關，設定寫在 profile 的 patch 層（見[頁面關閉後：宿主側兜底與同源中繼](#頁面關閉後宿主側兜底與同源中繼)）。
 
 ## 效果預覽
@@ -579,6 +580,9 @@ npm pack --dry-run               # 預覽釋出包
 <a href="https://github.com/YiWanZhouer"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/YiWanZhouer.png" width="40" height="40" alt="@YiWanZhouer" title="YiWanZhouer"></a>
 <a href="https://github.com/IronManCantFix"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/IronManCantFix.png" width="40" height="40" alt="@IronManCantFix" title="IronManCantFix"></a>
 <a href="https://github.com/xdedss"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/xdedss.png" width="40" height="40" alt="@xdedss" title="xdedss"></a>
+<a href="https://github.com/ttxs69"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/ttxs69.png" width="40" height="40" alt="@ttxs69" title="ttxs69"></a>
+<a href="https://github.com/JackyIsJacky"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/JackyIsJacky.png" width="40" height="40" alt="@JackyIsJacky" title="JackyIsJacky"></a>
+<a href="https://github.com/magirisyang"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/magirisyang.png" width="40" height="40" alt="@magirisyang" title="magirisyang"></a>
 
 <details>
 <summary>展開</summary>
@@ -642,6 +646,9 @@ npm pack --dry-run               # 預覽釋出包
 | [@YiWanZhouer](https://github.com/YiWanZhouer) | [#87](https://github.com/chromoany/dsh-notify-me/pull/87)：與維護者同向的 `ctx.get("uiSession.sessionStatus")` 修復、`0.3.0-rc.1` 隔離實測，以及真實 cordis 下巢狀服務的端到端用例（1.28.11 收編該用例，致謝） |
 | [@IronManCantFix](https://github.com/IronManCantFix) | [#88](https://github.com/chromoany/dsh-notify-me/issues/88)：macOS 是否必須自行編譯 App 的疑問，促成預編譯通用助手隨 npm 套件分發（1.28.12） |
 | [@xdedss](https://github.com/xdedss) | [#89](https://github.com/chromoany/dsh-notify-me/issues/89)：「回覆完成」提醒新增「從不提醒」選項的提案（1.28.13） |
+| [@ttxs69](https://github.com/ttxs69) | [#92](https://github.com/chromoany/dsh-notify-me/pull/92)：自架 Bark 服務沒有 CORS / OPTIONS 路由、不讀原始 JSON 請求體導致降級提醒送不出的定位，以及把不透明回退改成表單的補丁 |
+| [@JackyIsJacky](https://github.com/JackyIsJacky) | [#93](https://github.com/chromoany/dsh-notify-me/issues/93)：多工作區下想知道具體是誰在等你的訴求，促成側欄「待處理」清單頁 |
+| [@magirisyang](https://github.com/magirisyang) | [#94](https://github.com/chromoany/dsh-notify-me/issues/94) / [#95](https://github.com/chromoany/dsh-notify-me/pull/95)：Windows 桌面端目前對話在失焦 / 最小化後不計入工作列角標的報障，以及依焦點、可見性與閒置狀態重新計算角標的補丁 |
 
 </details>
 
