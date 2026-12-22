@@ -2,6 +2,28 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.16] — 2026-12-22
+
+多工作区下只看到角标上的等待数量，不知道具体是谁在等（[#93](https://github.com/chromoany/dsh-notify-me/issues/93)，报告 [JackyIsJacky](https://github.com/JackyIsJacky)）；自建 Bark 服务没有 CORS / OPTIONS 路由且只读表单，导致不透明回退送不出提醒（[#92](https://github.com/chromoany/dsh-notify-me/pull/92)，作者 [ttxs69](https://github.com/ttxs69)）；Windows 当前会话在窗口失焦或最小化后不计入任务栏角标（[#94](https://github.com/chromoany/dsh-notify-me/issues/94) / [#95](https://github.com/chromoany/dsh-notify-me/pull/95)，报告与补丁 [magirisyang](https://github.com/magirisyang)）。
+
+### 新增
+
+- **侧栏「待处理」页**：列出有待答请求（待审批 / 方案待确认 / 待回答）或回复完成但未读的对话，按时间排序并标明所属工作区；点一行打开对应对话，或点「打开下一个」打开第一条；静音会话不出现，页面支持简中、繁體中文、英文与俄语。
+
+### 修复
+
+- **自建 Bark 服务的不透明回退**：当 JSON 请求被预检拦下、`bark-server` 的 V1 处理器只接受 query / 表单 / multipart 时，不透明回退改发 `application/x-www-form-urlencoded` 表单（`title` / `body` / `group`），手机不再收到空提醒。
+- **窗口离开时的任务栏角标**：当前会话只在窗口可见、获得焦点且用户未空闲时从角标中排除；失焦、隐藏 / 最小化或空闲时它照常计入，回到前台后自动退出。焦点、可见性与空闲状态切换都会重算角标。
+
+### 测试
+
+- `smoke/smoke-test.cjs` 新增 `pendingPanelUi()`：覆盖待处理列表的排序、标签、工作区、行点击与「打开下一个」、空状态和静音过滤。
+- `smoke/smoke-test.cjs` 的 `externalWebhooks()` 新增 `bark-server` 表单回退用例，`dockBadgeWhileAway()` 覆盖失焦 / 隐藏 / 空闲下当前会话计数与回到页面清空。
+
+### 文档
+
+- 四份 README 补充「待处理」页说明，并致谢 #92、#93、#94 / #95 的贡献者。
+
 ## [1.28.15] — 2026-12-20
 
 Windows 原生 Toast 与页面通知的「回复完成」提醒只有会话标题，看不到回复摘要（[#91](https://github.com/chromoany/dsh-notify-me/issues/91)，报告 [xuduanfeng](https://github.com/xuduanfeng)）。页面侧快照不再携带 assistant 文本，改由宿主补齐摘要。
