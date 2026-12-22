@@ -3318,6 +3318,7 @@ function settingsBoot(seedConfig, seedSound, opts) {
     configNow: () => b.win.__dshNotifyMe.config,
     debugNow: () => b.win.__dshNotifyMe.debug(),
     apiNow: () => b.win.__dshNotifyMe,
+    host,
     // Press the exact control the user presses, then re-render the way React
     // would, so the feedback the press produced is readable.
     press: pressAria,
@@ -5515,6 +5516,115 @@ function mutedSessionsUi() {
   console.log('mute UI OK: bell toggles one row, mark follows it, menu row toggles too, switch hides only the idle bell, card clears the list');
 }
 
+// ── issue #93: the sidebar "Pending" page lists every waiting conversation ──
+function pendingPanelUi() {
+  console.log('\n— pending panel: waiting conversations listed, clickable, muted ones hidden —');
+  const sb = settingsBoot({ sound: false, language: 'zh', mutedSessions: ['s-muted'] });
+  const dict = sb.dictNow();
+  for (const lang of ['zh', 'zh-TW', 'en', 'ru']) {
+    for (const key of ['pendingPanel', 'pendingHint', 'pendingApproval', 'pendingPlan', 'pendingQuestion', 'pendingDefault', 'pendingDone', 'pendingNext', 'pendingEmpty']) {
+      assert(dict[lang] && dict[lang][key], lang + ' defines ' + key);
+    }
+  }
+  const zh = dict.zh;
+  assert(sb.injectedNow().indexOf('sidebar.panellist') !== -1, 'the sidebar panel list slot is injected');
+  assert(sb.injectedNow().indexOf('main') !== -1, 'the main slot is injected');
+  const sideReg = sb.registeredNow().find((r) => r.spec && r.spec.name === 'sidebar.panellist' && r.spec.id === 'dsh-notify-me-pending');
+  const mainReg = sb.registeredNow().find((r) => r.spec && r.spec.name === 'main' && r.spec.key === 'dsh-notify-me-pending');
+  assert(sideReg && mainReg, 'the pending sidebar entry and main page both registered');
+  assert(sideReg.spec.label() === zh.pendingPanel, 'the sidebar label follows the UI language');
+
+  // Workspace titles come from the workspace browser's list store.
+  const host = sb.host;
+  host.ctx.uiWorkspace.workspaces = {
+    list: {
+      getSnapshot: () => ({ items: [{ workspaceId: 'w1', title: '工作区一', sessionIds: ['s-pending', 's-plan'] }] }),
+      subscribe: () => () => {},
+    },
+  };
+  host.setList({
+    ids: ['s-pending', 's-plan', 's-approve', 's-unread', 's-muted', 's-quiet'],
+    byId: {
+      's-pending': { displayTitle: '排查构建', retainedBy: { mainView: 1 } },
+      's-plan': { displayTitle: '确认方案', retainedBy: {} },
+      's-approve': { displayTitle: '批准变更', retainedBy: {} },
+      's-unread': { displayTitle: '整理发布说明', retainedBy: {} },
+      's-muted': { displayTitle: '已静音对话', retainedBy: {} },
+      's-quiet': { displayTitle: '安静对话', retainedBy: {} },
+    },
+    phase: 'ready',
+  });
+  // Deliberately put the unread row before the pending ones: pending work has
+  // to sort first even though the host map iterates in insertion order.
+  host.setStatus(new Map([
+    ['s-unread', statusRow(null, { completionUnread: true })],
+    ['s-quiet', statusRow(null, {})],
+    ['s-muted', statusRow(approval('a:muted'))],
+    ['s-approve', statusRow(approval('a:approve'))],
+    ['s-plan', statusRow(planReview('p:plan'))],
+    ['s-pending', statusRow(question('q:pending'))],
+  ]));
+  host.notifyStatus();
+
+  sb.beforeRender();
+  const icon = sideReg.comp({ size: 16 });
+  assert(icon && icon.type === 'svg', 'the sidebar entry renders an SVG icon');
+
+  const renderPanel = () => {
+    sb.beforeRender();
+    const el = mainReg.comp({});
+    return el.type(el.props);
+  };
+  const panel = renderPanel();
+  assert(panel.props && panel.props['data-dnm-pending'] === 'page', 'the main slot renders the pending page');
+  const panelText = collectText(panel).join(' | ');
+  assert(panelText.indexOf(zh.pendingPanel) !== -1 && panelText.indexOf(zh.pendingHint) !== -1,
+    'the panel renders its title and hint');
+  const items = [];
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { for (const n of node) walk(n); return; }
+    if (node.props && node.props['data-dnm-pending-session']) items.push(node);
+    if (node.children) for (const c of node.children) walk(c);
+  };
+  walk(panel);
+  assert(items.map((n) => n.props['data-dnm-pending-session']).join(',') === 's-approve,s-plan,s-pending,s-unread',
+    'pending rows come first, then the unread reply; muted/quiet rows stay out, got ' + JSON.stringify(items.map((n) => n.props['data-dnm-pending-session'])));
+  assert(panelText.indexOf('排查构建') !== -1 && panelText.indexOf('确认方案') !== -1 && panelText.indexOf('批准变更') !== -1 && panelText.indexOf('整理发布说明') !== -1,
+    'every waiting row shows its session title');
+  assert(panelText.indexOf(zh.pendingApproval) !== -1 && panelText.indexOf(zh.pendingPlan) !== -1 && panelText.indexOf(zh.pendingQuestion) !== -1 && panelText.indexOf(zh.pendingDone) !== -1,
+    'every row names why it is waiting');
+  assert(panelText.indexOf('工作区一') !== -1, 'rows show the workspace title when the host has one');
+  assert(panelText.indexOf('已静音对话') === -1 && panelText.indexOf('安静对话') === -1,
+    'muted and settled conversations are not listed');
+
+  const next = [];
+  walk(panel);
+  // The header "open next" control is not a pending-session row; find it separately.
+  const findNext = (node, out) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { for (const n of node) findNext(n, out); return; }
+    if (node.props && node.props['data-dnm-pending-next']) out.push(node);
+    if (node.children) for (const c of node.children) findNext(c, out);
+  };
+  findNext(panel, next);
+  assert(next.length === 1 && next[0].props['data-dnm-pending-next'] === 's-approve',
+    'the "open next" button targets the first pending row');
+  next[0].props.onClick({ preventDefault() {} });
+  assert(host.opened.indexOf('s-approve') !== -1, 'opening the next row navigates through uiWorkspace.openSession');
+  items[1].props.onClick({ preventDefault() {} });
+  assert(host.opened.indexOf('s-plan') !== -1, 'clicking a row opens that conversation');
+
+  // Empty state after the last wait settles.
+  host.setStatus(new Map([['s-pending', statusRow(null, {})]]));
+  host.notifyStatus();
+  const empty = renderPanel();
+  assert(collectText(empty).join(' ').indexOf(zh.pendingEmpty) !== -1, 'the empty state is shown when nothing waits');
+  assert(host.opened.length === 2, 'opening rows is the only navigation the panel performs');
+  sb.cleanup();
+  console.log('pending panel OK: waiting rows sorted and labelled, workspace shown, rows open sessions, empty state works');
+}
+
 // ── issue #51: Android Chrome refuses the Notification constructor ─────────
 // `new Notification(...)` throws "Illegal constructor. Use ServiceWorker
 // Registration.showNotification() instead." on Android, and only the approval
@@ -6297,6 +6407,7 @@ async function doneReplySnippetRoute() {
   await dockBadgeHostFailures();
   await dockBadgeWhileAway();
   await goalRoundsSilent();
+  pendingPanelUi();
   await quickActionsHost();
   await desktopRaiseChannel();
   await macNativeClickPoll();
