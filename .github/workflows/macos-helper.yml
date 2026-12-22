@@ -5,6 +5,7 @@ name: macos-helper
 
 on:
   push:
+    branches: [main]
     paths:
       - "macos/*.swift"
       - "macos/build.sh"
