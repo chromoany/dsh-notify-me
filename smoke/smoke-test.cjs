@@ -3498,6 +3498,47 @@ async function externalWebhooks() {
   assert(opaqueHealth && opaqueHealth.status === 'unverified' && opaqueHealth.reason === 'opaque',
     'the unverified verdict carries its reason, got ' + JSON.stringify(opaqueHealth));
 
+  // 3d-ii) a self-hosted Bark server (Finb/bark-server) ships no CORS
+  //        middleware and no OPTIONS route, so the CORS POST dies in the
+  //        preflight and the page falls back to the opaque POST. bark-server's
+  //        V1 handler only reads query/form/multipart/path — never a raw JSON
+  //        body — so an opaque fallback that still carries the JSON string
+  //        arrives as an empty alert and the phone shows "Empty Message". The
+  //        fallback body has to be the form the server can parse.
+  const barkServer = (rec) => {
+    if (relayProbe(rec)) return bridgeAnswer(RELAY_OFF);
+    if (rec.opts.mode === 'cors') throw new TypeError('Failed to fetch'); // preflight 405
+    // Finb/bark-server route_push.go: JSON only for application/json, form otherwise.
+    const ct = String(rec.opts.headers['Content-Type'] || '');
+    let title = '';
+    let body = '';
+    if (ct.indexOf('application/json') === 0) {
+      const p = JSON.parse(rec.body); title = p.title || ''; body = p.body || '';
+    } else if (ct.indexOf('application/x-www-form-urlencoded') === 0) {
+      const f = new URLSearchParams(rec.body); title = f.get('title') || ''; body = f.get('body') || '';
+    }
+    barkServer.last = (!title && !body) ? 'Empty Message' : title + ' | ' + body;
+    return { ok: true, status: 200 };
+  };
+  const selfBark = bootWeb(barkServer, {
+    externalEnabled: true,
+    externalTargets: [{ id: 't1', type: 'bark', url: 'http://bark.lan/DEVKEY' }],
+  });
+  await flush();
+  selfBark.calls.length = 0;
+  const rBark = await selfBark.win.__dshNotifyMe.testExternal();
+  assert(rBark.unverified === 1 && rBark.failed === 0, 'a self-hosted Bark target lands on unverified, got ' + JSON.stringify(rBark));
+  const barkCalls = selfBark.calls;
+  assert(barkCalls.length === 2 && barkCalls[0].opts.mode === 'cors' && barkCalls[1].opts.mode === 'no-cors',
+    'CORS POST first, then exactly one opaque POST, got ' + JSON.stringify(barkCalls.map((c) => c.opts.mode)));
+  assert(String(barkCalls[1].opts.headers['Content-Type']).indexOf('application/x-www-form-urlencoded') === 0,
+    'the opaque Bark fallback is a form, got ' + barkCalls[1].opts.headers['Content-Type']);
+  const barkForm = new URLSearchParams(barkCalls[1].body);
+  assert(barkForm.get('title') === '外部通知测试' && typeof barkForm.get('body') === 'string' && barkForm.get('body').length > 0 && barkForm.get('group') === 'dsh-notify-me',
+    'the opaque Bark form carries title/body/group, got ' + JSON.stringify(barkCalls[1].body));
+  assert(barkServer.last === '外部通知测试 | ' + barkForm.get('body'),
+    'a bark-server V1 handler reads the fallback as a real alert, got ' + JSON.stringify(barkServer.last));
+
   // 4) real alerts mirror through fire(); the per-kind toggles gate only them.
   armed.calls.length = 0;
   const host = armed.host;
