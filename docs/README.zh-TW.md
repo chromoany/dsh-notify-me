@@ -435,7 +435,8 @@ Windows 的啟用順序是實的：已經在前台就什麼都不做（最常見
 <details>
 <summary>展開一次性準備、點擊回跳、標題拆分與拒絕規則</summary>
 
-- **一次性準備**：npm 包自帶編好的 `macos/DSH Notify.app`（`arm64` + `x86_64` 通用二進位檔，隨包發布），不需要 Xcode Command Line Tools，也不用手動編譯。想自己重建或這份目錄被刪了，可執行 `bash macos/build.sh`（需要 Xcode Command Line Tools，幾秒鐘）重編；npm 更新會用隨包版本覆蓋本地自建版本。首次彈通知時系統會問一次，去「系統設定 → 通知 → DSH Notify」裡允許；點成「不允許」不會有第二次彈窗，只能回那裡手動打開。編譯晚於 DSH 啟動也不要緊：宿主每次探測都會重新看一眼助手，第一次發現它時還會補一次 LaunchServices 註冊（點了通知要回到對話，靠的就是這條註冊），不用重啟宿主。
+- **一次性準備**：npm 包自帶編好的 `macos/DSH Notify.app`（`arm64` + `x86_64` 通用二進位檔，隨包發布），不需要 Xcode Command Line Tools，也不用手動編譯。想自己重建或這份目錄被刪了，可執行 `bash macos/build.sh`（需要 Xcode Command Line Tools，幾秒鐘）重編；npm 更新會用隨包版本覆蓋本地自建版本。通常首次請求通知授權時系統會詢問；如果拒絕過，可在「系統設定 → 通知 → DSH Notify」裡開啟（前提是該項目存在）。編譯晚於 DSH 啟動也不要緊：宿主每次探測都會重新看一眼助手，第一次發現它時還會補一次 LaunchServices 註冊（點了通知要回到對話，靠的就是這條註冊），不用重啟宿主。
+- **授權被系統直接拒絕（[#96](https://github.com/chromoany/dsh-notify-me/issues/96)）**：有 macOS 27.2.1 使用者回報，隨包 ad-hoc 簽名的助手直接執行也回傳 `ERROR=not-authorized`，且系統通知設定中沒有 DSH Notify 項目。此時無法靠開啟通知開關解決；原因尚待確認。暫時可使用頁面提示音、標題標記或已設定的外部推送，無需關閉系統安全功能。
 - **走哪條路是自動的**：宿主只在「macOS + 桌面殼（Electron 二進位檔）+ 助手已編譯」三個條件都滿足時註冊這條路由；任一不滿足，`GET` 探測報 `enabled: false`，頁面繼續用自己原來的通知，行為與改動前一致。`dsh web`（瀏覽器）永遠走不到這條路由。
 - **點通知回到對應對話**：小助手把對話 id 寫進臨時目錄的 `dsh-notify-me-click.json` 並開啟 `dsh://open` 抬窗；頁面重新獲得焦點時 `GET` 一次取走這個 id、切到對應對話，取走後即清掉，不會重複跳轉。DSH 本來就處於前台時 `dsh://open` 不產生新的啟用，頁面收不到 `focus`，所以通知掛出後、頁面在前台時還會每秒探測一次宿主（最多 120 秒），點選後 1 秒內完成切換，讀到點選即停；視窗不在前台時不輪詢。`autoFocus` 關掉時只抬窗不切對話。
 - **提示音**：設定裡選「系統通知音」時交給 macOS，其餘音效模式仍由頁面自己合成，不會兩聲疊在一起。
@@ -583,6 +584,7 @@ npm pack --dry-run               # 預覽釋出包
 <a href="https://github.com/ttxs69"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/ttxs69.png" width="40" height="40" alt="@ttxs69" title="ttxs69"></a>
 <a href="https://github.com/JackyIsJacky"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/JackyIsJacky.png" width="40" height="40" alt="@JackyIsJacky" title="JackyIsJacky"></a>
 <a href="https://github.com/magirisyang"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/magirisyang.png" width="40" height="40" alt="@magirisyang" title="magirisyang"></a>
+<a href="https://github.com/DevilSpiderX"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/DevilSpiderX.png" width="40" height="40" alt="@DevilSpiderX" title="DevilSpiderX"></a>
 
 <details>
 <summary>展開</summary>
@@ -649,6 +651,7 @@ npm pack --dry-run               # 預覽釋出包
 | [@ttxs69](https://github.com/ttxs69) | [#92](https://github.com/chromoany/dsh-notify-me/pull/92)：自架 Bark 服務沒有 CORS / OPTIONS 路由、不讀原始 JSON 請求體導致降級提醒送不出的定位，以及把不透明回退改成表單的補丁 |
 | [@JackyIsJacky](https://github.com/JackyIsJacky) | [#93](https://github.com/chromoany/dsh-notify-me/issues/93)：多工作區下想知道具體是誰在等你的訴求，促成側欄「待處理」清單頁 |
 | [@magirisyang](https://github.com/magirisyang) | [#94](https://github.com/chromoany/dsh-notify-me/issues/94) / [#95](https://github.com/chromoany/dsh-notify-me/pull/95)：Windows 桌面端目前對話在失焦 / 最小化後不計入工作列角標的報障，以及依焦點、可見性與閒置狀態重新計算角標的補丁 |
+| [@DevilSpiderX](https://github.com/DevilSpiderX) | [#97](https://github.com/chromoany/dsh-notify-me/issues/97)：回報設定頁的訊息範本只能單行輸入，建議改為獨佔一列的多行編輯框並保留推播換行 |
 
 </details>
 

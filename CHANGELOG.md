@@ -2,6 +2,16 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [Unreleased]
+
+### 修复
+
+- 外部推送的消息模板改为独占一行的多行编辑框；保存、重新加载和发送时保留换行（[#97](https://github.com/chromoany/dsh-notify-me/issues/97)）。
+
+### 文档与测试
+
+- 说明 macOS 原生通知助手可能被系统直接拒绝授权（[#96](https://github.com/chromoany/dsh-notify-me/issues/96)）；补充错误透传回归测试。尚未确认原生授权失败原因。
+
 ## [1.28.16] — 2026-12-22
 
 多工作区下只看到角标上的等待数量，不知道具体是谁在等（[#93](https://github.com/chromoany/dsh-notify-me/issues/93)，报告 [JackyIsJacky](https://github.com/JackyIsJacky)）；自建 Bark 服务没有 CORS / OPTIONS 路由且只读表单，导致不透明回退送不出提醒（[#92](https://github.com/chromoany/dsh-notify-me/pull/92)，作者 [ttxs69](https://github.com/ttxs69)）；Windows 当前会话在窗口失焦或最小化后不计入任务栏角标（[#94](https://github.com/chromoany/dsh-notify-me/issues/94) / [#95](https://github.com/chromoany/dsh-notify-me/pull/95)，报告与补丁 [magirisyang](https://github.com/magirisyang)）。

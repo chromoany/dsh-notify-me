@@ -4603,7 +4603,33 @@ async function settingsExternalRows() {
     ]
   }, null, { advanced: true });
   assert(typed.find((n) => n.props && n.props['aria-label'] === '签名密钥'), 'feishu exposes the signing-secret field');
-  assert(typed.find((n) => n.props && n.props['aria-label'] === '消息模板'), 'chat targets expose the template field');
+  const templates = typed.findAll((n) => n.props && n.props['aria-label'] === '消息模板');
+  assert(templates.length === 3 && templates.every((n) => n.type === 'textarea' && n.props.rows === 3),
+    'chat targets expose three-row multiline template fields');
+  const templateRow = typed.find((n) => n.type === 'div' && n.children && Array.isArray(n.children[0]) && n.children[0].includes(templates[0]));
+  assert(templateRow && templateRow.children[0].length === 1, 'the template has its own full-width secondary row');
+  const secretField = typed.find((n) => n.props && n.props['aria-label'] === '签名密钥');
+  assert(secretField.type === 'input', 'signing secrets remain single-line inputs');
+  const multilineTemplate = '【{{event}}】{{title}}\n{{body}}\n\n{{title}}  ';
+  templates[0].props.onChange({ currentTarget: { value: multilineTemplate } });
+  assert(typed.configNow().externalTargets[0].template === multilineTemplate, 'template edits persist newlines and spaces');
+  typed.renderNow();
+  assert(typed.find((n) => n.props && n.props['aria-label'] === '消息模板').props.value === multilineTemplate,
+    'controlled template retains line breaks after rerender');
+  const savedConfig = JSON.parse(JSON.stringify(typed.configNow()));
+  const templateCalls = [];
+  const restored = settingsBoot(savedConfig, null, { advanced: true, fetch: (url, opts) => {
+    if (String(url).includes('open.feishu.cn')) templateCalls.push(opts);
+    return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve('{"code":0}') });
+  } });
+  const restoredField = restored.find((n) => n.props && n.props['aria-label'] === '消息模板');
+  assert(restoredField.type === 'textarea' && restoredField.props.value === multilineTemplate, 'reload retains multiline template');
+  const sent = await restored.apiNow().testExternal();
+  assert(templateCalls.length === 1 && sent.sent >= 1, 'configured Feishu test sends exactly once');
+  const feishu = JSON.parse(templateCalls[0].body);
+  assert(feishu.content.text === '【attention】外部通知测试\n这是一条测试消息：外部通知通道工作正常\n\n外部通知测试  ',
+    'Feishu preserves the exact rendered line breaks and whitespace, got ' + JSON.stringify(feishu.content.text));
+  restored.cleanup();
   assert(typed.find((n) => n.props && n.props['aria-label'] === 'appToken'), 'wxpusher exposes the appToken');
   assert(typed.find((n) => n.props && n.props['aria-label'] === '接收者 UID'), 'wxpusher exposes the receiver UID');
   assert(typed.findAll((n) => n.props && n.props['aria-label'] === '推送地址').length === 1,
