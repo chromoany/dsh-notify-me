@@ -5134,6 +5134,53 @@ function corruptStoredConfig() {
   console.log('corrupt config OK: null / string / number / array all fall back to the defaults');
 }
 
+async function winApprovalTestFeedback() {
+  console.log('\n— settings: Windows approval buttons work without a Service Worker —');
+  for (const enabled of [true, false]) {
+    let answerProbe;
+    const probe = new Promise((resolve) => { answerProbe = resolve; });
+    const posts = [];
+    const s = settingsBoot(null, null, {
+      withNotification: true,
+      seed(sandbox) {
+        sandbox.location = { origin: 'dsh-app://app', protocol: 'dsh-app:' };
+        sandbox.navigator = { userAgent: WINDOWS_UA };
+      },
+      fetch(url, opts) {
+        if (!String(url).endsWith('/win-toast')) return Promise.resolve({ ok: false, status: 404 });
+        if (opts.method !== 'POST') return probe;
+        posts.push(JSON.parse(opts.body));
+        return Promise.resolve({ ok: true, json: async () => ({ ok: true, token: 'test' }) });
+      },
+    });
+    try {
+      const press = () => s.find((n) => n.type === 'button' && n.children[0] === '测试「审批按钮」').props.onClick();
+      if (enabled) {
+        press();
+        assert(!s.renderNow().includes('已发送测试提醒'), 'wait for the native probe before reporting delivery');
+      }
+      answerProbe({ ok: true, json: async () => ({ enabled, actions: [] }) });
+      await sleep(20);
+      if (!enabled) press();
+      const text = s.renderNow();
+      const dict = s.dictNow().zh;
+      assert(text.includes('已发送测试提醒'), 'the test reports delivery');
+      assert(text.includes(dict.quickApprovalNote) === enabled, 'the settings hint follows the native channel');
+      assert(text.includes(dict.bridgeOffDesktop) === !enabled, 'only the desktop fallback lacks buttons');
+      assert(text.includes(dict.testApprovalNoBridge) === !enabled, 'the feedback matches the sent notification');
+      if (enabled) {
+        assert(posts.length === 1 && posts[0].approvalKey, 'one actionable native test was posted');
+        press();
+        await sleep(20);
+        assert(posts.length === 2 && !s.renderNow().includes(dict.testApprovalNoBridge),
+          'a test after startup also recognises native buttons');
+      } else {
+        assert(posts.length === 0 && s.lastNotification(), 'the desktop fallback used a plain notification');
+      }
+    } finally { s.cleanup(); }
+  }
+}
+
 // A worker refusal arrives a tick after the click. The settings page used to
 // read lastToastReject synchronously, so the button said "sent" for a toast the
 // platform had already refused — the surviving half of issue #18 on the path
@@ -6458,6 +6505,7 @@ await macHelperDiagnostics();
   settingsAlertSetup();
   corruptStoredConfig();
   deniedPermissionFeedback();
+  await winApprovalTestFeedback();
   await swRefusalFeedback();
   storageFailureFeedback();
   permissionReask();
