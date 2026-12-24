@@ -47,13 +47,13 @@ DSH Web / Desktop 的通知插件，让你敢不开完整访问，也不必一�
 
 </details>
 
-> **macOS 桌面端（DSH Desktop）** 的系统通知由宿主拉起的小助手 `DSH Notify.app` 发出。npm 包自带编好的通用版（Apple Silicon 与 Intel 通用），不用自己编译，安装后在系统设置里允许它发通知即可（见 [macOS 桌面端怎么发系统通知](#macos-桌面端怎么发系统通知)）。
+> **macOS 桌面端（DSH Desktop）** 的系统通知由宿主拉起的小助手 `DSH Notify.app` 发出。npm 包自带编好的通用版（Apple Silicon 与 Intel 通用），不用自己编译，若系统设置中出现 DSH Notify 条目，可在其中允许通知；若系统直接拒绝授权且无条目，见下方已知限制（见 [macOS 桌面端怎么发系统通知](#macos-桌面端怎么发系统通知)）。
 
 > 页面或桌面应用需保持运行（后台 / 最小化可以）；系统通知需要通知权限。审批按钮在 Web 与 Windows 桌面端（Windows 11 / 10）可用，macOS 桌面端与没有 Service Worker 的页面点通知回对话里裁决（见[提醒渠道](#提醒渠道)）。开启宿主侧兜底后，页面关闭仍能收到外部推送——本地通知与审批按钮仍要页面在。
 
 ## 安装
 
-需要 DSH `0.2.0-rc.1` 至 `0.4.0` 之前的宿主（推荐下限；`peerDependencies` 实际还接受更早的 0.1.x，完整区间见 `package.json`；逐版实测到 `0.3.0-rc.1`，见[兼容性](#兼容性)）。用命令行装需要 Node 18 及以上；0.3.0 宿主的命令行另有更高的 Node 要求（`^24.22.3 || >=26.13.1`），以宿主的 `engines` 为准。
+推荐 DSH `0.2.0-rc.1` 及以上、低于 `0.5.0-0` 的宿主；1.28.17 新增 0.4.0-alpha.1 起的 peer 区间及状态服务适配，完整桌面端尚待实测（推荐下限；`peerDependencies` 实际还接受更早的 0.1.x，完整区间见 `package.json`；逐版实测到 `0.3.0-rc.1`，见[兼容性](#兼容性)）。用命令行装需要 Node 18 及以上；0.3.0 宿主的命令行另有更高的 Node 要求（`^24.22.3 || >=26.13.1`），以宿主的 `engines` 为准。
 
 ### DSH Web
 
@@ -435,7 +435,8 @@ Windows 的激活顺序是实的：已经在前台就什么都不做（最常见
 <details>
 <summary>展开一次性准备、点击回跳、标题拆分与闸门</summary>
 
-- **一次性准备**：npm 包自带编好的 `macos/DSH Notify.app`（`arm64` + `x86_64` 通用二进制，随包发布），不需要 Xcode Command Line Tools，也不用手动编译。想自己重建或这份目录被删了，可执行 `bash macos/build.sh`（需要 Xcode Command Line Tools，几秒钟）重编；npm 更新会用随包版本覆盖本地自建版本。首次弹通知时系统会问一次，去「系统设置 → 通知 → DSH Notify」里允许；点成「不允许」不会有第二次弹窗，只能回那里手动打开。编译晚于 DSH 启动也不要紧：宿主每次探测都会重新看一眼助手，第一次发现它时还会补一次 LaunchServices 注册（点了通知要回到对话，靠的就是这条注册），不用重启宿主。
+- **一次性准备**：npm 包自带编好的 `macos/DSH Notify.app`（`arm64` + `x86_64` 通用二进制，随包发布），不需要 Xcode Command Line Tools，也不用手动编译。想自己重建或这份目录被删了，可执行 `bash macos/build.sh`（需要 Xcode Command Line Tools，几秒钟）重编；npm 更新会用随包版本覆盖本地自建版本。通常首次请求通知授权时系统会询问；如果拒绝过，可在「系统设置 → 通知 → DSH Notify」里打开（前提是该条目存在）。编译晚于 DSH 启动也不要紧：宿主每次探测都会重新看一眼助手，第一次发现它时还会补一次 LaunchServices 注册（点了通知要回到对话，靠的就是这条注册），不用重启宿主。
+- **授权被系统直接拒绝（[#96](https://github.com/chromoany/dsh-notify-me/issues/96)）**：有 macOS 27.2.1 用户报告，随包 ad-hoc 签名的助手直接执行也返回 `ERROR=not-authorized`，并且系统通知设置中没有 DSH Notify 条目。此时无法靠打开通知开关解决；原因尚待确认。临时可使用页面提示音、标题标记或已配置的外部推送，无需关闭系统安全功能。
 - **走哪条路是自动的**：宿主只在「macOS + 桌面壳（Electron 二进制）+ 助手已编译」三个条件都满足时注册这条路由；任一不满足，`GET` 探测报 `enabled: false`，页面继续用自己原来的通知，行为与改动前一致。`dsh web`（浏览器）永远走不到这条路由。
 - **点通知回到对应对话**：小助手把会话 id 写进临时目录的 `dsh-notify-me-click.json` 并打开 `dsh://open` 抬窗；页面重新获得焦点时 `GET` 一次取走这个 id、切到对应对话，取走后即清掉，不会重复跳转。DSH 本来就处于前台时 `dsh://open` 不产生新的激活，页面收不到 `focus`，所以通知挂出后、页面在前台时还会每秒探测一次宿主（最多 120 秒），点击后 1 秒内完成切换，读到点击即停；窗口不在前台时不轮询。`autoFocus` 关掉时只抬窗不切会话。
 - **提示音**：设置里选「系统通知音」时交给 macOS，其余音效模式仍由页面自己合成，不会两声叠在一起。
@@ -583,6 +584,9 @@ npm pack --dry-run               # 预览发布包
 <a href="https://github.com/ttxs69"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/ttxs69.png" width="40" height="40" alt="@ttxs69" title="ttxs69"></a>
 <a href="https://github.com/JackyIsJacky"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/JackyIsJacky.png" width="40" height="40" alt="@JackyIsJacky" title="JackyIsJacky"></a>
 <a href="https://github.com/magirisyang"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/magirisyang.png" width="40" height="40" alt="@magirisyang" title="magirisyang"></a>
+<a href="https://github.com/DevilSpiderX"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/DevilSpiderX.png" width="40" height="40" alt="@DevilSpiderX" title="DevilSpiderX"></a>
+<a href="https://github.com/joyatcloudfall"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/joyatcloudfall.png" width="40" height="40" alt="@joyatcloudfall" title="joyatcloudfall"></a>
+<a href="https://github.com/sryimnoob123"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/sryimnoob123.png" width="40" height="40" alt="@sryimnoob123" title="sryimnoob123"></a>
 
 <details>
 <summary>展开</summary>
@@ -649,6 +653,9 @@ npm pack --dry-run               # 预览发布包
 | [@ttxs69](https://github.com/ttxs69) | [#92](https://github.com/chromoany/dsh-notify-me/pull/92)：自建 Bark 服务没有 CORS / OPTIONS 路由、不读原始 JSON 请求体导致降级提醒发不出的定位，以及把不透明回退改成表单的补丁 |
 | [@JackyIsJacky](https://github.com/JackyIsJacky) | [#93](https://github.com/chromoany/dsh-notify-me/issues/93)：多工作区下想知道具体是谁在等你的诉求，促成侧栏「待处理」清单页 |
 | [@magirisyang](https://github.com/magirisyang) | [#94](https://github.com/chromoany/dsh-notify-me/issues/94) / [#95](https://github.com/chromoany/dsh-notify-me/pull/95)：Windows 桌面端当前会话在失焦 / 最小化后不计入任务栏角标的报障，以及按焦点、可见性和空闲状态重算角标的补丁 |
+| [@DevilSpiderX](https://github.com/DevilSpiderX) | [#97](https://github.com/chromoany/dsh-notify-me/issues/97)：报告设置页的消息模板只能单行输入，建议改为独占一行的多行编辑框并保留推送换行 |
+| [@joyatcloudfall](https://github.com/joyatcloudfall) | [#96](https://github.com/chromoany/dsh-notify-me/issues/96): 报告 macOS 27.2.1 原生助手授权错误，附直接调用及系统日志 |
+| [@sryimnoob123](https://github.com/sryimnoob123) | [#99](https://github.com/chromoany/dsh-notify-me/issues/99): 报告 DSH 0.4.0-alpha.1 的 peer 版本门控问题 |
 
 </details>
 

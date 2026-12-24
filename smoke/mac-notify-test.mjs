@@ -46,9 +46,10 @@ function fakeChild(code, out) {
   });
   return child;
 }
+let helperResult = { code: 0, out: 'OK\n' };
 function fakeSpawn(bin, args, opts) {
   spawned.push({ bin, args, opts });
-  return fakeChild(0, 'OK\n');
+  return fakeChild(helperResult.code, helperResult.out);
 }
 function fakeExec(file, args, cb) {
   execCalls.push({ file, args });
@@ -152,6 +153,14 @@ try {
   assert(argv.includes('--sound'), 'the sound flag reaches the helper');
   assert(argv[argv.indexOf('--id') + 1] === 'tag-1', 'the tracking identifier reaches the helper');
   assert(argv[argv.indexOf('--click-file') + 1] === clickFile, 'the helper is told where to write the click');
+
+  // An OS refusal must remain an error with the helper's diagnostic intact (#96).
+  helperResult = { code: 2, out: 'ERROR=not-authorized Notifications are not allowed for this application\n' };
+  const denied = await call(handler, 'POST', { 'x-dsh-notify-me-mac': 'notify' },
+    JSON.stringify({ title: 'DSH test', id: 'denied' }));
+  assert(denied.status === 502 && JSON.parse(denied.body).ok === false &&
+    JSON.parse(denied.body).detail === helperResult.out.trim(), 'OS authorization failure reaches the page verbatim');
+  helperResult = { code: 0, out: 'OK\n' };
 
   // 3b. Back-at-the-page withdrawal: a remove spawn, not another notification.
   spawned.length = 0;
