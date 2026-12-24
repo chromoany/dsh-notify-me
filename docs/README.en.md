@@ -47,13 +47,13 @@ Just the plugin's own panel (the real component, on the same dark theme as the h
 
 </details>
 
-> **macOS Desktop (DSH Desktop)** raises its system notifications through a small host-spawned helper, `DSH Notify.app`, which ships prebuilt in the npm package as a universal binary (Apple Silicon and Intel). Just allow it in System Settings — no local build is needed (see [How macOS Desktop raises system notifications](#how-macos-desktop-raises-system-notifications)).
+> **macOS Desktop (DSH Desktop)** raises its system notifications through a small host-spawned helper, `DSH Notify.app`, which ships prebuilt in the npm package as a universal binary (Apple Silicon and Intel). No local build is needed. Allow notifications in System Settings if DSH Notify appears; if authorization is refused and the entry is absent, see the known limitation below (see [How macOS Desktop raises system notifications](#how-macos-desktop-raises-system-notifications)).
 
 > The page or desktop app has to stay running (background / minimized is fine); system notifications need notification permission. Approval buttons work on Web and Windows Desktop (Windows 11 / 10); macOS Desktop and pages without a Service Worker get a plain notification — click it and decide in the conversation (see [Alert channels](#alert-channels)). With host-side fallback enabled you still get external push once the page is closed — local toasts and the approval buttons still need the page.
 
 ## Installation
 
-Needs a DSH host from `0.2.0-rc.1` up to, but not including, `0.4.0` — the recommended floor; `peerDependencies` also accepts older 0.1.x builds, see `package.json` for the full range — and every release up to `0.3.0-rc.1` has been tested ([Compatibility](#compatibility)). Installing from the command line needs Node 18 or newer; a 0.3.0 host's CLI asks for more (`^24.22.3 || >=26.13.1`), so follow the host's `engines`.
+Recommended DSH hosts start at `0.2.0-rc.1` and are below `0.5.0-0`; 1.28.17 adds the peer range starting at 0.4.0-alpha.1 and adapts status-service lookup, with full desktop verification still pending — the recommended floor; `peerDependencies` also accepts older 0.1.x builds, see `package.json` for the full range — and every release up to `0.3.0-rc.1` has been tested ([Compatibility](#compatibility)). Installing from the command line needs Node 18 or newer; a 0.3.0 host's CLI asks for more (`^24.22.3 || >=26.13.1`), so follow the host's `engines`.
 
 ### DSH Web
 
@@ -585,6 +585,8 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 <a href="https://github.com/JackyIsJacky"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/JackyIsJacky.png" width="40" height="40" alt="@JackyIsJacky" title="JackyIsJacky"></a>
 <a href="https://github.com/magirisyang"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/magirisyang.png" width="40" height="40" alt="@magirisyang" title="magirisyang"></a>
 <a href="https://github.com/DevilSpiderX"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/DevilSpiderX.png" width="40" height="40" alt="@DevilSpiderX" title="DevilSpiderX"></a>
+<a href="https://github.com/joyatcloudfall"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/joyatcloudfall.png" width="40" height="40" alt="@joyatcloudfall" title="joyatcloudfall"></a>
+<a href="https://github.com/sryimnoob123"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/sryimnoob123.png" width="40" height="40" alt="@sryimnoob123" title="sryimnoob123"></a>
 
 <details>
 <summary>Show</summary>
@@ -652,6 +654,8 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 | [@JackyIsJacky](https://github.com/JackyIsJacky) | [#93](https://github.com/chromoany/dsh-notify-me/issues/93): asked for a way to tell which conversations in multiple workspaces are waiting, leading to the Pending page in the sidebar |
 | [@magirisyang](https://github.com/magirisyang) | [#94](https://github.com/chromoany/dsh-notify-me/issues/94) / [#95](https://github.com/chromoany/dsh-notify-me/pull/95): reported the active conversation missing from the Windows taskbar badge once the window loses focus or is minimized, and patched badge accounting on focus, visibility and idle changes |
 | [@DevilSpiderX](https://github.com/DevilSpiderX) | [#97](https://github.com/chromoany/dsh-notify-me/issues/97): reported that external message templates were single-line fields, and suggested a full-width multiline editor preserving line breaks through delivery |
+| [@joyatcloudfall](https://github.com/joyatcloudfall) | [#96](https://github.com/chromoany/dsh-notify-me/issues/96): Reported the native helper authorization error on macOS 27.2.1 with direct invocation and system logs |
+| [@sryimnoob123](https://github.com/sryimnoob123) | [#99](https://github.com/chromoany/dsh-notify-me/issues/99): Reported the peer version gate on DSH 0.4.0-alpha.1 |
 
 </details>
 

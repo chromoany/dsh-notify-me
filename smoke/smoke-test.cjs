@@ -150,7 +150,7 @@ function bootBundle(opts) {
 //   withSplitStatus  — 0.3.0 host: the table moved out of ui-session into its
 //                      own client plugin and is the `uiSession.sessionStatus`
 //                      service; uiSession itself only carries the pending map
-function buildHost({ withUiSession, withSessionStatus, withSplitStatus, withWorkspace, freshStatusProxy }) {
+function buildHost({ withUiSession, withSessionStatus, withSplitStatus, withWorkspace, freshStatusProxy, statusServiceName = "uiSession.sessionStatus" }) {
   const listeners = { list: [], face: [], uiPending: [], status: [] };
   let listState = { ids: [], byId: {}, current: 's1', phase: 'ready' };
   let faceSnap = { sessionId: 's1', running: false, pending: [], nodes: [], partial: null };
@@ -215,8 +215,8 @@ function buildHost({ withUiSession, withSessionStatus, withSplitStatus, withWork
         subscribe: (fn) => { listeners.uiPending.push(fn); return () => { listeners.uiPending = listeners.uiPending.filter((f) => f !== fn); }; },
       },
     };
-    ctx['uiSession.sessionStatus'] = statusService;
-    ctx.get = (name) => (name === 'uiSession.sessionStatus' ? (freshStatusProxy ? makeStatusService() : statusService) : undefined);
+    ctx[statusServiceName] = statusService;
+    ctx.get = (name) => (name === statusServiceName ? (freshStatusProxy ? makeStatusService() : statusService) : undefined);
   }
   if (withWorkspace) {
     ctx.uiWorkspace = { openSession: (id) => { opened.push(id); } };
@@ -6213,10 +6213,10 @@ async function approvalBodyWhenButtonsImpossible() {
 // (declaring it in `inject` would hard-gate the whole bundle on one sibling
 // entry — issue #44). Falling back to pendingInteractions there would leave the
 // approval channel working while "回复完成" went silently dead.
-async function splitStatusHost() {
-  console.log('\n— 0.3.0 host (status table split into the uiSession.sessionStatus service) —');
+async function splitStatusHost(statusServiceName = "uiSession.sessionStatus") {
+  console.log('\n— split status host (' + statusServiceName + ') —');
   const b = bootBundle();
-  const host = buildHost({ withSplitStatus: true, withWorkspace: true });
+  const host = buildHost({ withSplitStatus: true, withWorkspace: true, statusServiceName });
   const { mod, win, doc, events, getTitle } = b;
   const cur = { running: true, displayTitle: '当前会话', retainedBy: { mainView: 1 } };
   const bg = { running: true, displayTitle: '后台任务', retainedBy: {} };
@@ -6425,6 +6425,7 @@ async function doneReplySnippetRoute() {
   await currentHost();
   await modernHost();
   await splitStatusHost();
+  await splitStatusHost("uiSession:sessionStatus");
   await splitStatusProxyChurnHost();
   await currentSessionTitle();
   await subagentSessions();

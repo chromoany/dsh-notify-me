@@ -47,13 +47,13 @@
 
 </details>
 
-> **macOS Desktop** — системные уведомления отправляет помощник `DSH Notify.app`, который запускает процесс хоста. Он уже собран в npm-пакете как универсальный бинарник (`arm64` + `x86_64`), так что собирать вручную не нужно: просто разрешите ему уведомления в системных настройках (см. [Как macOS шлёт системные уведомления](#как-macos-шлёт-системные-уведомления)).
+> **macOS Desktop** — системные уведомления отправляет помощник `DSH Notify.app`, который запускает процесс хоста. Он уже собран в npm-пакете как универсальный бинарник (`arm64` + `x86_64`), так что собирать вручную не нужно: разрешите уведомления в системных настройках, если DSH Notify там есть; если система отказывает и записи нет, см. известное ограничение ниже (см. [Как macOS шлёт системные уведомления](#как-macos-шлёт-системные-уведомления)).
 
 > Страница или приложение Desktop должны быть запущены — в фоне или свёрнутыми, это нормально. Для системных уведомлений нужно разрешение. Кнопки одобрения есть в Web и на Windows Desktop (Windows 11 и 10); на macOS Desktop и на страницах без Service Worker клик по уведомлению просто возвращает в сессию, где вы и решаете (см. [Каналы доставки](#каналы-доставки)). С включённой резервной отправкой с хоста внешние уведомления приходят и при закрытой странице, а локальные уведомления и кнопки одобрения по-прежнему требуют открытой страницы.
 
 ## Установка
 
-Нужен хост DSH от `0.2.0-rc.1` до (не включая) `0.4.0` — это рекомендуемый минимум: `peerDependencies` принимает и более старые 0.1.x, полный диапазон см. в `package.json`; все выпуски до `0.3.0-rc.1` проверены ([Совместимость](#совместимость)). Для установки из командной строки нужен Node 18 или новее; CLI хоста 0.3.0 требует большего (`^24.22.3 || >=26.13.1`), ориентируйтесь на `engines` хоста.
+Рекомендуется хост DSH от `0.2.0-rc.1` до `0.5.0-0` (не включая); 1.28.17 добавляет peer-диапазон от 0.4.0-alpha.1 и адаптирует поиск службы статусов, полная проверка десктопа ещё предстоит — это рекомендуемый минимум: `peerDependencies` принимает и более старые 0.1.x, полный диапазон см. в `package.json`; все выпуски до `0.3.0-rc.1` проверены ([Совместимость](#совместимость)). Для установки из командной строки нужен Node 18 или новее; CLI хоста 0.3.0 требует большего (`^24.22.3 || >=26.13.1`), ориентируйтесь на `engines` хоста.
 
 ### DSH Web
 
@@ -677,6 +677,8 @@ npm pack --dry-run               # посмотреть, что попадёт �
 <a href="https://github.com/JackyIsJacky"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/JackyIsJacky.png" width="40" height="40" alt="@JackyIsJacky" title="JackyIsJacky"></a>
 <a href="https://github.com/magirisyang"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/magirisyang.png" width="40" height="40" alt="@magirisyang" title="magirisyang"></a>
 <a href="https://github.com/DevilSpiderX"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/DevilSpiderX.png" width="40" height="40" alt="@DevilSpiderX" title="DevilSpiderX"></a>
+<a href="https://github.com/joyatcloudfall"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/joyatcloudfall.png" width="40" height="40" alt="@joyatcloudfall" title="joyatcloudfall"></a>
+<a href="https://github.com/sryimnoob123"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/sryimnoob123.png" width="40" height="40" alt="@sryimnoob123" title="sryimnoob123"></a>
 
 <details>
 <summary>Показать</summary>
@@ -744,6 +746,8 @@ npm pack --dry-run               # посмотреть, что попадёт �
 | [@JackyIsJacky](https://github.com/JackyIsJacky) | [#93](https://github.com/chromoany/dsh-notify-me/issues/93): попросил список, по которому в нескольких рабочих областях видно, какая именно сессия ждёт ответа; это привело к странице «Ожидают» в боковой панели |
 | [@magirisyang](https://github.com/magirisyang) | [#94](https://github.com/chromoany/dsh-notify-me/issues/94) / [#95](https://github.com/chromoany/dsh-notify-me/pull/95): сообщил, что активная сессия не попадает в счётчик на панели задач Windows после потери фокуса или сворачивания, и предложил пересчитывать счётчик при смене фокуса, видимости и простоя |
 | [@DevilSpiderX](https://github.com/DevilSpiderX) | [#97](https://github.com/chromoany/dsh-notify-me/issues/97): сообщил, что шаблоны внешних уведомлений нельзя вводить в несколько строк, и предложил многострочное поле на всю ширину с сохранением переносов при отправке |
+| [@joyatcloudfall](https://github.com/joyatcloudfall) | [#96](https://github.com/chromoany/dsh-notify-me/issues/96): Сообщение об ошибке разрешения помощника на macOS 27.2.1 с прямым запуском и журналами системы |
+| [@sryimnoob123](https://github.com/sryimnoob123) | [#99](https://github.com/chromoany/dsh-notify-me/issues/99): Сообщение о блокировке по peer-версии на DSH 0.4.0-alpha.1 |
 
 </details>
 

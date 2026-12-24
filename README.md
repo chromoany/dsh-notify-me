@@ -47,13 +47,13 @@ DSH Web / Desktop 的通知插件，让你敢不开完整访问，也不必一�
 
 </details>
 
-> **macOS 桌面端（DSH Desktop）** 的系统通知由宿主拉起的小助手 `DSH Notify.app` 发出。npm 包自带编好的通用版（Apple Silicon 与 Intel 通用），不用自己编译，安装后在系统设置里允许它发通知即可（见 [macOS 桌面端怎么发系统通知](#macos-桌面端怎么发系统通知)）。
+> **macOS 桌面端（DSH Desktop）** 的系统通知由宿主拉起的小助手 `DSH Notify.app` 发出。npm 包自带编好的通用版（Apple Silicon 与 Intel 通用），不用自己编译，若系统设置中出现 DSH Notify 条目，可在其中允许通知；若系统直接拒绝授权且无条目，见下方已知限制（见 [macOS 桌面端怎么发系统通知](#macos-桌面端怎么发系统通知)）。
 
 > 页面或桌面应用需保持运行（后台 / 最小化可以）；系统通知需要通知权限。审批按钮在 Web 与 Windows 桌面端（Windows 11 / 10）可用，macOS 桌面端与没有 Service Worker 的页面点通知回对话里裁决（见[提醒渠道](#提醒渠道)）。开启宿主侧兜底后，页面关闭仍能收到外部推送——本地通知与审批按钮仍要页面在。
 
 ## 安装
 
-需要 DSH `0.2.0-rc.1` 至 `0.4.0` 之前的宿主（推荐下限；`peerDependencies` 实际还接受更早的 0.1.x，完整区间见 `package.json`；逐版实测到 `0.3.0-rc.1`，见[兼容性](#兼容性)）。用命令行装需要 Node 18 及以上；0.3.0 宿主的命令行另有更高的 Node 要求（`^24.22.3 || >=26.13.1`），以宿主的 `engines` 为准。
+推荐 DSH `0.2.0-rc.1` 及以上、低于 `0.5.0-0` 的宿主；1.28.17 新增 0.4.0-alpha.1 起的 peer 区间及状态服务适配，完整桌面端尚待实测（推荐下限；`peerDependencies` 实际还接受更早的 0.1.x，完整区间见 `package.json`；逐版实测到 `0.3.0-rc.1`，见[兼容性](#兼容性)）。用命令行装需要 Node 18 及以上；0.3.0 宿主的命令行另有更高的 Node 要求（`^24.22.3 || >=26.13.1`），以宿主的 `engines` 为准。
 
 ### DSH Web
 
@@ -585,6 +585,8 @@ npm pack --dry-run               # 预览发布包
 <a href="https://github.com/JackyIsJacky"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/JackyIsJacky.png" width="40" height="40" alt="@JackyIsJacky" title="JackyIsJacky"></a>
 <a href="https://github.com/magirisyang"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/magirisyang.png" width="40" height="40" alt="@magirisyang" title="magirisyang"></a>
 <a href="https://github.com/DevilSpiderX"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/DevilSpiderX.png" width="40" height="40" alt="@DevilSpiderX" title="DevilSpiderX"></a>
+<a href="https://github.com/joyatcloudfall"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/joyatcloudfall.png" width="40" height="40" alt="@joyatcloudfall" title="joyatcloudfall"></a>
+<a href="https://github.com/sryimnoob123"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/sryimnoob123.png" width="40" height="40" alt="@sryimnoob123" title="sryimnoob123"></a>
 
 <details>
 <summary>展开</summary>
@@ -652,6 +654,8 @@ npm pack --dry-run               # 预览发布包
 | [@JackyIsJacky](https://github.com/JackyIsJacky) | [#93](https://github.com/chromoany/dsh-notify-me/issues/93)：多工作区下想知道具体是谁在等你的诉求，促成侧栏「待处理」清单页 |
 | [@magirisyang](https://github.com/magirisyang) | [#94](https://github.com/chromoany/dsh-notify-me/issues/94) / [#95](https://github.com/chromoany/dsh-notify-me/pull/95)：Windows 桌面端当前会话在失焦 / 最小化后不计入任务栏角标的报障，以及按焦点、可见性和空闲状态重算角标的补丁 |
 | [@DevilSpiderX](https://github.com/DevilSpiderX) | [#97](https://github.com/chromoany/dsh-notify-me/issues/97)：报告设置页的消息模板只能单行输入，建议改为独占一行的多行编辑框并保留推送换行 |
+| [@joyatcloudfall](https://github.com/joyatcloudfall) | [#96](https://github.com/chromoany/dsh-notify-me/issues/96): 报告 macOS 27.2.1 原生助手授权错误，附直接调用及系统日志 |
+| [@sryimnoob123](https://github.com/sryimnoob123) | [#99](https://github.com/chromoany/dsh-notify-me/issues/99): 报告 DSH 0.4.0-alpha.1 的 peer 版本门控问题 |
 
 </details>
 
