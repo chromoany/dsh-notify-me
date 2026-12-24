@@ -15,7 +15,7 @@
 [![test](https://github.com/chromoany/dsh-notify-me/actions/workflows/test.yml/badge.svg)](https://github.com/chromoany/dsh-notify-me/actions/workflows/test.yml)
 [![DSH Web and Desktop](https://img.shields.io/badge/DSH-Web%20%7C%20Desktop-blue?style=flat-square)](#安装)
 [![Package size](https://img.shields.io/npm/unpacked-size/dsh-notify-me?style=flat-square&label=package%20size)](https://www.npmjs.com/package/dsh-notify-me)
-[![DSH Compatibility](https://img.shields.io/badge/DSH-%E5%B7%B2%E9%80%82%E9%85%8D%200.3.0--rc.1%20%2F%200.2.2--rc.5-6366f1.svg?style=flat-square)](#兼容性)
+[![DSH Compatibility](https://img.shields.io/badge/DSH-%E5%B7%B2%E9%80%82%E9%85%8D%200.4.0--alpha.1%20Web%20%2F%200.3.0--rc.1-6366f1.svg?style=flat-square)](#兼容性)
 [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
 </div>
@@ -53,7 +53,7 @@ DSH Web / Desktop 的通知插件，让你敢不开完整访问，也不必一�
 
 ## 安装
 
-推荐 DSH `0.2.0-rc.1` 及以上、低于 `0.5.0-0` 的宿主；1.28.17 新增 0.4.0-alpha.1 起的 peer 区间及状态服务适配，完整桌面端尚待实测（推荐下限；`peerDependencies` 实际还接受更早的 0.1.x，完整区间见 `package.json`；逐版实测到 `0.3.0-rc.1`，见[兼容性](#兼容性)）。用命令行装需要 Node 18 及以上；0.3.0 宿主的命令行另有更高的 Node 要求（`^24.22.3 || >=26.13.1`），以宿主的 `engines` 为准。
+推荐使用 DSH `0.2.0-rc.1` 及以上版本。DSH `0.4.0-alpha.1` 需要插件 `1.28.17` 或更新版本。具体范围见 `package.json` 的 `peerDependencies`，实测版本见[兼容性](#兼容性)。插件要求 Node 18 及以上，DSH 0.3.0 和 0.4.0-alpha.1 的命令行要求 `^24.22.3 || >=26.13.1`。
 
 ### DSH Web
 
@@ -366,6 +366,8 @@ YAML 的单引号里模板原样保留；页面设置里把「自定义 Webhook�
 
 ## 兼容性
 
+在 DSH `0.4.0-alpha.1` Web 上实测了插件 `1.28.17`。会话状态订阅正常，侧栏「待处理」能打开，设置里的「启用提醒」可以关闭再开启。桌面端原生通知尚未实测。
+
 已逐版实测在 `0.1.1-rc.2` 到 `0.2.2-rc.5` 上真正激活，含 npm `next` 渠道的 `0.2.2-rc.3` / `0.2.2-rc.4` / `0.2.2-rc.5`（判定标准：插件条目进启动页 `__DSH_BOOT__`、运行时服务依赖 `sessions` / `locale` / `slots` 解析通过、`/plugins/??dsh-notify-me/client.js` 返回含新代码的构建、设置里出现「通知提醒」分区）。`0.2.2-rc.3` 这版在隔离宿主里除了上述四条，还实测了设置分区渲染与「启用提醒」开关往返、四条宿主路由的挂载，宿主日志零告警；桌面端另有 [#41](https://github.com/chromoany/dsh-notify-me/issues/41) 的报告人在同一版本上验过原生 Toast 与抬窗（1.21.3 只加了 Windows 10 的 build 判定，没有碰宿主 API）。2026-11-19 又对当时的 `latest` `0.2.2-rc.5` 与前一版 `0.2.2-rc.4` 各跑了一轮隔离验证：两版都是 76 个启动条目、插件在 index 65，清单 `dsh.client.inject` 自 1.21.6 起为空、加载器不再把别的插件包当前置条件（[#44](https://github.com/chromoany/dsh-notify-me/issues/44)），无头 Edge 载入带 token 的真实页面后 `apply` 正常执行（`debug()` 报 `version: 1.21.5`、`uiSession: bound`，控制台零报错；改完 #44 之后又在 `0.2.2-rc.5` 上用 1.21.6 复测一轮，同样 `apply`、`uiSession: bound`、`hostEnv: web`），宿主侧十项 API / 槽位与审批契约 `allowed-once` 全在，九套件 `npm test` 在宿主自带的 cordis 4.1.0 上也全过。`0.3.0` 代际在 2026-12-12 / 13 补跑了隔离验证（`0.3.0-alpha.1`、`0.3.0-rc.1` 各一套独立 `DSH_HOME` 与 profile）：两版都是 94 个启动条目、插件在 index 80，`/plugins/??dsh-notify-me/client.js&rev=…` 返 200（alpha.1 363,369 B / rc.1 364,181 B），无头 Edge 载入带 token 的真实页面后 `apply` 正常执行，`debug()` 报 `uiSession: bound`、`uiSessionSource: sessionStatus`、`hostEnvDetected: web`，四条宿主路由按既有形状应答（Web 上 `focus-window` 200，其余按方法与开关回 405 / 404）。设置分区这条在 0.3.0 上没能复现——`0.3.0-rc.1` 未登录时页面没有「设置」入口，alpha.1 停在「选择工作区」引导页——改由 `npm test` 里新增的 0.3.0 形状用例覆盖。0.3.0 起宿主把 `peerDependencies` 当硬门控、按 `includePrerelease` 语义解释，范围里因此显式写了 `>=0.3.0-0 <0.4.0-0`；`ui-session` 把 `sessionStatus` 挪进 `dsh-client-ui-session-status` 新包（服务名不变），插件漏读时只静默退源，1.28.11 修掉了。逐版适配记录、宿主代际的形状差异与三个会静默失效的坑，见 **[docs/compatibility.md](docs/compatibility.md)**。
 
 ## 控制台高级配置
@@ -382,7 +384,7 @@ YAML 的单引号里模板原样保留；页面设置里把「自定义 Webhook�
 提醒核心按宿主代际取源（对照表见 [docs/compatibility.md](docs/compatibility.md)），当前会话一律来自客户端 `sessions` 服务：
 
 - **当前会话** `SessionSnapshot`：`running` true→false = 回复完成；
-- **待办交互**：`uiSession` 的 `sessionStatus`（`≥ 0.1.6`，逐会话 `pendingInteraction`；`0.3.0` 起这张表改由 `dsh-client-ui-session-status` 提供，服务名不变）或 `pendingInteractions`（`0.1.2 .. 0.1.5`）出现新 key = 模型在等你，容器里带上审批工具名 / 理由、提问文本；旧宿主回落到控制器快照的 `pending[]`；
+- **待办交互**：`uiSession` 的 `sessionStatus`（`≥ 0.1.6`，逐会话 `pendingInteraction`；`0.3.0` 起这张表改由 `dsh-client-ui-session-status` 提供，`0.4.0-alpha.1` 使用 `uiSession:sessionStatus`）或 `pendingInteractions`（`0.1.2 .. 0.1.5`）出现新 key = 模型在等你，容器里带上审批工具名 / 理由、提问文本；旧宿主回落到控制器快照的 `pending[]`；
 - **其它已列会话**摘要：`running` true→false（或旧宿主的 `completed` 边沿）= 后台工作提醒。宿主的「完成未读」级别标志负责补漏与标题标记：`≥ 0.1.6` 用 `sessionStatus` 行的 `completionUnread`（后台会话完成即点亮、打开该会话/再次开跑/会话消失即清零），旧宿主用列表行的 `completed` 提醒位（选中会话即清零）；页面没看见的完成边沿（插件热重载中途、快照合并跳变）由此补报一次，边沿与级别标志同来时按短时间窗合并，只响一声。
 - **子代理会话**：列表行带 `origin: 'subagent'`（并有 `parentId`）的**后台**会话默认静音；你正打开着的那个子代理会话不算静音对象，它的提醒走当前对话的常规规则（页面可见时默认只留标题标记、转后台补发），切进来时积压的等待同样补上，切走后重新静音。只有 `parentId`、没有 `origin` 的分支（fork）会话属于你自己的对话，始终照常提醒。
 
@@ -654,8 +656,9 @@ npm pack --dry-run               # 预览发布包
 | [@JackyIsJacky](https://github.com/JackyIsJacky) | [#93](https://github.com/chromoany/dsh-notify-me/issues/93)：多工作区下想知道具体是谁在等你的诉求，促成侧栏「待处理」清单页 |
 | [@magirisyang](https://github.com/magirisyang) | [#94](https://github.com/chromoany/dsh-notify-me/issues/94) / [#95](https://github.com/chromoany/dsh-notify-me/pull/95)：Windows 桌面端当前会话在失焦 / 最小化后不计入任务栏角标的报障，以及按焦点、可见性和空闲状态重算角标的补丁 |
 | [@DevilSpiderX](https://github.com/DevilSpiderX) | [#97](https://github.com/chromoany/dsh-notify-me/issues/97)：报告设置页的消息模板只能单行输入，建议改为独占一行的多行编辑框并保留推送换行 |
-| [@joyatcloudfall](https://github.com/joyatcloudfall) | [#96](https://github.com/chromoany/dsh-notify-me/issues/96): 报告 macOS 27.2.1 原生助手授权错误，附直接调用及系统日志 |
-| [@sryimnoob123](https://github.com/sryimnoob123) | [#99](https://github.com/chromoany/dsh-notify-me/issues/99): 报告 DSH 0.4.0-alpha.1 的 peer 版本门控问题 |
+| [@joyatcloudfall](https://github.com/joyatcloudfall) | [#96](https://github.com/chromoany/dsh-notify-me/issues/96)：报告 macOS 27.2.1 原生助手授权错误，附直接调用及系统日志 |
+| [@sryimnoob123](https://github.com/sryimnoob123) | [#99](https://github.com/chromoany/dsh-notify-me/issues/99)：报告 DSH 0.4.0-alpha.1 的 peer 版本门控问题 |
+| [@immofon](https://github.com/immofon) | [#100](https://github.com/chromoany/dsh-notify-me/issues/100)：提出支持 DSH `0.4.0-alpha.1` 的需求（1.28.17） |
 
 </details>
 

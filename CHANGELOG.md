@@ -8,7 +8,7 @@ All notable changes to **dsh-notify-me** are documented here.
 
 - 外部推送的消息模板改为独占一行的多行编辑框；保存、重新加载和发送时保留换行（[#97](https://github.com/chromoany/dsh-notify-me/issues/97)）。
 
-- 放宽 DSH 0.4.0-alpha.1 起的 peer 版本区间，并兼容该代 Cordis 的 `uiSession:sessionStatus` 服务名，保留旧服务名回退（[#99](https://github.com/chromoany/dsh-notify-me/issues/99)）。完整桌面端仍待实测。
+- 支持 DSH 0.4.0-alpha.1 的安装版本范围和新的 `uiSession:sessionStatus` 服务名，保留旧服务名回退（[#99](https://github.com/chromoany/dsh-notify-me/issues/99)、[#100](https://github.com/chromoany/dsh-notify-me/issues/100)）。已在 Web 端实测会话状态订阅、待处理页和提醒开关。桌面端原生通知尚未实测。
 
 ### 文档与测试
 

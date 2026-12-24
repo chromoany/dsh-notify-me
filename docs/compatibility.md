@@ -2,6 +2,8 @@
 
 逐版本适配记录见 [package.json](../package.json) 的 `dsh.compatibility.dshReleases`；宿主（`0.2.1-rc.2` 及之后）的安装门控只读 `peerDependencies` 与 `engines`，**不再读取这个字段**，所以它只是一份给人看的记录，不构成门禁。`0.3.0` 起门控按 semver 的 `includePrerelease` 语义解释，预发布版只有被显式写进区间才放行：`>=0.2.0-rc.1 <0.3.0-0` 会挡掉 `0.3.0-alpha.1`，要放行得写成 `>=0.3.0-0`。
 
+`0.4.0-alpha.1`（[#100](https://github.com/chromoany/dsh-notify-me/issues/100)）在隔离的 DSH Web 上通过验证。使用 Node 24.22.3 和本地打包的 `1.28.17`，无需版本豁免。无头 Edge 中 `debug()` 显示 `uiSession: bound`、`uiSessionSource: sessionStatus`，侧栏「待处理」和设置里的「通知提醒」均能打开，主开关可关闭再开启。审批、回复完成与重复提醒检查使用 Cordis 4.2.2-alpha.3 和模拟会话。桌面端原生通知尚未实测。
+
 已逐版实测**真正激活**于 `0.1.1-rc.2`、`0.1.2-rc.1`、`0.1.5-rc.1`、`0.1.5-rc.2`、`0.2.0-rc.2`、`0.2.1-rc.2`、`0.2.1-rc.3`、`0.2.1-rc.4`、`0.2.1-rc.5`、`0.2.2-alpha.2`、`0.2.2-rc.1`、`0.2.2-rc.2`、`0.2.2-rc.3`、`0.2.2-rc.4`、`0.2.2-rc.5` 与 `0.3.0-alpha.1` / `0.3.0-rc.1`（判定标准：插件条目进启动页 `__DSH_BOOT__`、注入依赖解析通过、`/plugins/??dsh-notify-me/client.js&rev=…` 返回含新代码的构建、设置里出现「通知提醒」分区；`0.3.0` 两版只差最后一条——见下）。`0.2.2-rc.3` 的隔离跑在 2026-11-17 补齐（细节见下），设置分区、开关往返与四条宿主路由都实测过；桌面端另有 [#41](https://github.com/chromoany/dsh-notify-me/issues/41) 报告人在同一版本上的实测：1.21.2 把通知发到插件自有 AUMID（抬头 `DSH Notify Me`）、宿主半真的起了 `powershell.exe`；1.21.3 只加了 Windows 10 的 build 判定，没有碰宿主 API。`0.1.1-rc.2` 到 `0.3.0-rc.1` 的插件条目照旧兼容，换回旧宿主也不需要改配置；`1.9.0` 的界面重排没有引入新的宿主 API，设置页页眉的铃铛是插件自己画的 SVG（`docs/brand/`）。
 
 <details>
@@ -13,7 +15,8 @@
 | --- | --- | --- | --- |
 | `≤ 0.1.2-alpha.1` | 控制器快照的 `pending[]` | 快照 `current` | `sessions.open()` |
 | `0.1.2-alpha.2 .. 0.1.6-alpha.1` | `uiSession.pendingInteractions` | 快照 `current` | `sessions.open()` |
-| `≥ 0.1.6-alpha.2`（含 `0.2.0-rc.2`、`0.2.1-rc.2`、`0.2.1-rc.5`、`0.2.2-alpha.2`、`0.2.2-rc.1`、`0.2.2-rc.2`、`0.2.2-rc.3`、`0.2.2-rc.4`、`0.2.2-rc.5`、`0.3.0-alpha.1`、`0.3.0-rc.1`） | `uiSession.sessionStatus`（`0.3.0` 起由 `dsh-client-ui-session-status` 提供，服务名不变） | `retainedBy.mainView` | `uiWorkspace.openSession()` |
+| `0.1.6-alpha.2 .. 0.3.x`（含 `0.2.0-rc.2`、`0.2.1-rc.2`、`0.2.1-rc.5`、`0.2.2-alpha.2`、`0.2.2-rc.1`、`0.2.2-rc.2`、`0.2.2-rc.3`、`0.2.2-rc.4`、`0.2.2-rc.5`、`0.3.0-alpha.1`、`0.3.0-rc.1`） | `uiSession.sessionStatus`（`0.3.0` 起由 `dsh-client-ui-session-status` 提供，服务名不变） | `retainedBy.mainView` | `uiWorkspace.openSession()` |
+| `0.4.0-alpha.1` | `uiSession:sessionStatus` | `retainedBy.mainView` | `uiWorkspace.openSession()` |
 
 区间仅作示意：插件按 store 形状自动选源（`sessionStatus` 存在即走新路），版本号只是各形状的出现边界。`peerDependencies` 范围决定 npm 的 peer 提示——`0.2.1-rc.2`、`0.2.2-alpha.2`、`0.2.2-rc.1`、`0.2.2-rc.2`、`0.2.2-rc.3`、`0.2.2-rc.4` 与 `0.2.2-rc.5` 都落在 `>=0.2.0-rc.1 <0.3.0-0` 里；`0.3.0-alpha.1` 与 `0.3.0-rc.1` 落在新增的 `>=0.3.0-0 <0.4.0-0` 里，都不需要豁免。
 

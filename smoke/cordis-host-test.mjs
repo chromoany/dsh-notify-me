@@ -562,11 +562,14 @@ async function main() {
     } catch { return false; }
   })();
 
-  // ── 0.3.0+ host (nested uiSession.sessionStatus service) ─────────────
-  console.log('\n— real cordis host WITH the nested uiSession.sessionStatus service (0.3.0+) —');
+  // DSH 0.3 uses a dotted service name, 0.4 uses a colon (#99, #100).
   for (const statusServiceName of ['uiSession.sessionStatus', 'uiSession:sessionStatus']) {
     // Only newer cordis supports the colon-delimited service name.
-    if (statusServiceName.includes(':') && !supportsColonService) continue;
+    if (statusServiceName.includes(':') && !supportsColonService) {
+      console.log('SKIP: installed cordis does not support ' + statusServiceName);
+      continue;
+    }
+    console.log('\n— real cordis host WITH ' + statusServiceName + ' —');
     const h = await runHost({ mode: 'nested', withNotification: true, statusServiceName });
     const dbg = h.win.__dshNotifyMe.debug();
     assert(dbg.uiSession === 'bound',
@@ -575,7 +578,7 @@ async function main() {
       'debug must report sessionStatus for the nested service, got ' + dbg.uiSessionSource);
     assert(h.uiService.legacyListeners.size === 0,
       'the legacy pendingInteractions map must stay unused when the nested store exists');
-    console.log('watcher bound OK to the nested uiSession.sessionStatus service');
+    console.log('watcher bound OK to ' + statusServiceName);
 
     h.controller.setList({
       ids: ['s1'], byId: {

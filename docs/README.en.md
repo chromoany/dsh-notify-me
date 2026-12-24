@@ -15,7 +15,7 @@
 [![test](https://github.com/chromoany/dsh-notify-me/actions/workflows/test.yml/badge.svg)](https://github.com/chromoany/dsh-notify-me/actions/workflows/test.yml)
 [![DSH Web and Desktop](https://img.shields.io/badge/DSH-Web%20%7C%20Desktop-blue?style=flat-square)](#installation)
 [![Package size](https://img.shields.io/npm/unpacked-size/dsh-notify-me?style=flat-square&label=package%20size)](https://www.npmjs.com/package/dsh-notify-me)
-[![DSH Compatibility](https://img.shields.io/badge/DSH-tested%200.3.0--rc.1%20%2F%200.2.2--rc.5-6366f1.svg?style=flat-square)](#compatibility)
+[![DSH Compatibility](https://img.shields.io/badge/DSH-tested%200.4.0--alpha.1%20Web%20%2F%200.3.0--rc.1-6366f1.svg?style=flat-square)](#compatibility)
 [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
 </div>
@@ -53,7 +53,7 @@ Just the plugin's own panel (the real component, on the same dark theme as the h
 
 ## Installation
 
-Recommended DSH hosts start at `0.2.0-rc.1` and are below `0.5.0-0`; 1.28.17 adds the peer range starting at 0.4.0-alpha.1 and adapts status-service lookup, with full desktop verification still pending — the recommended floor; `peerDependencies` also accepts older 0.1.x builds, see `package.json` for the full range — and every release up to `0.3.0-rc.1` has been tested ([Compatibility](#compatibility)). Installing from the command line needs Node 18 or newer; a 0.3.0 host's CLI asks for more (`^24.22.3 || >=26.13.1`), so follow the host's `engines`.
+We recommend DSH `0.2.0-rc.1` or later. DSH `0.4.0-alpha.1` requires plugin `1.28.17` or later. See `peerDependencies` in `package.json` for the full range and [Compatibility](#compatibility) for tested versions. The plugin requires Node 18 or later. The DSH 0.3.0 and 0.4.0-alpha.1 CLIs require `^24.22.3 || >=26.13.1`.
 
 ### DSH Web
 
@@ -366,6 +366,8 @@ This is primarily a **browser-layer** plugin: local toasts, sound and the title 
 
 ## Compatibility
 
+We tested plugin `1.28.17` on DSH Web `0.4.0-alpha.1`. The plugin subscribed to session status, the Pending page opened from the sidebar, and we could switch reminders off and back on in Settings. Native desktop notifications remain untested on this release.
+
 Every release from `0.1.1-rc.2` through `0.2.2-rc.5`, plus `0.3.0-alpha.1` and `0.3.0-rc.1`, was tested to actually activate, including the npm `next` channel's `0.2.2-rc.3` / `0.2.2-rc.4` / `0.2.2-rc.5` (the criteria: the plugin entry lands in the boot page's `__DSH_BOOT__`, its runtime service inject `sessions` / `locale` / `slots` resolves, `/plugins/??dsh-notify-me/client.js` serves a build containing the new code, and the "Notify me" section appears in Settings). On `0.2.2-rc.3` the isolated run also exercised the settings section rendering, an enable-switch round trip and all four host routes, with no warnings in the host log; on the desktop side the reporter of [#41](https://github.com/chromoany/dsh-notify-me/issues/41) separately verified native toasts and window raising on the same version (1.21.3 only adds the Windows 10 build gate and touches no host API). On 2026-11-19 the then-`latest` `0.2.2-rc.5` and its predecessor `0.2.2-rc.4` each got an isolated run: both keep the 76 boot entries with the plugin at index 65 — the manifest's `dsh.client.inject` has been empty since 1.21.6, so the loader no longer treats other plugin bundles as a precondition ([#44](https://github.com/chromoany/dsh-notify-me/issues/44)) — a real `?token=` page loaded through headless Edge ran `apply` (`debug()` reports `version: 1.21.5` and `uiSession: bound`, no console errors; after the #44 fix it was re-run on `0.2.2-rc.5` with 1.21.6, again `apply`, `uiSession: bound`, `hostEnv: web`), all ten host APIs / slots plus the `allowed-once` approval contract are present, and the nine `npm test` suites pass against the cordis 4.1.0 the host ships. The `0.3.0` generation got isolated runs on 2026-12-12 / 13 (`0.3.0-alpha.1` and `0.3.0-rc.1`, each with its own `DSH_HOME` and profile): both boot payloads carry 94 entries with the plugin at index 80, `/plugins/??dsh-notify-me/client.js&rev=…` returns 200 (alpha.1 363,369 B / rc.1 364,181 B), headless Edge on a real token page runs `apply`, `debug()` reports `uiSession: bound`, `uiSessionSource: sessionStatus` and `hostEnvDetected: web`, and the four host routes answer as before (`focus-window` 200 on web, the rest 405 / 404 by method and option). The settings-section check could not be reproduced on 0.3.0 — rc.1 has no Settings entry before sign-in, and alpha.1 parks on the choose-a-workspace onboarding — so the new `splitStatusHost()` case in `npm test` covers it instead. Since 0.3.0 the host gates installation on `peerDependencies` with `includePrerelease` semantics, which is why the range now spells out `>=0.3.0-0 <0.4.0-0`; `ui-session` also moved `sessionStatus` into the new `dsh-client-ui-session-status` package (same service name), and a missed read degrades silently — fixed in 1.28.11. Per-release records, the host-generation shape differences and the three traps that fail silently are in **[compatibility.en.md](compatibility.en.md)**.
 
 ## Advanced console configuration
@@ -382,7 +384,7 @@ The reminder core watches session state and pending interactions; approval decis
 The reminder core picks its interaction source per host generation (see the table in [compatibility.en.md](compatibility.en.md)); the current session always comes from the client `sessions` service:
 
 - **The current session's** `SessionSnapshot`: a `running: true → false` edge means a reply finished;
-- **pending interactions**: a new key in `uiSession`'s `sessionStatus` (`>= 0.1.6`, per-session `pendingInteraction`; since `0.3.0` the table comes from `dsh-client-ui-session-status`, same service name) or in `pendingInteractions` (`0.1.2 .. 0.1.5`) means the agent is waiting on you — the container carries the approval tool name / reason or the question text; older hosts fall back to the controller snapshot's `pending[]`;
+- **pending interactions**: a new key in `uiSession`'s `sessionStatus` (`>= 0.1.6`, per-session `pendingInteraction`; since `0.3.0` the table comes from `dsh-client-ui-session-status`, with the service name `uiSession:sessionStatus` in `0.4.0-alpha.1`) or in `pendingInteractions` (`0.1.2 .. 0.1.5`) means the agent is waiting on you — the container carries the approval tool name / reason or the question text; older hosts fall back to the controller snapshot's `pending[]`;
 - **Every other listed session's** summary: a `running: true → false` edge (or the legacy `completed` edge) alerts you about background work. The host's completion-unread level flag covers gaps and owns the title marker: `completionUnread` on `sessionStatus` rows on `>= 0.1.6` (lit when a background session finishes, cleared when it is opened / starts running again / disappears), the list row's `completed` reminder bit on older hosts (cleared on select). It re-reports a completion edge the page never saw (a plugin hot reload mid-turn, a snapshot merge that jumps) exactly once, and when the edge and the level flag arrive together a short window collapses them into a single alert;
 - **Subagent sessions**: **background** rows carrying `origin: 'subagent'` (and a `parentId`) are muted by default; the subagent session you have open is not muted — its alerts follow the normal current-conversation rules (tab marker only while the page is visible by default, delivered once backgrounded), outstanding waits are caught up when you switch in, and it goes back to muted when you switch away. A fork has a `parentId` but no `origin`, is your own conversation, and keeps alerting as usual.
 
@@ -656,6 +658,7 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 | [@DevilSpiderX](https://github.com/DevilSpiderX) | [#97](https://github.com/chromoany/dsh-notify-me/issues/97): reported that external message templates were single-line fields, and suggested a full-width multiline editor preserving line breaks through delivery |
 | [@joyatcloudfall](https://github.com/joyatcloudfall) | [#96](https://github.com/chromoany/dsh-notify-me/issues/96): Reported the native helper authorization error on macOS 27.2.1 with direct invocation and system logs |
 | [@sryimnoob123](https://github.com/sryimnoob123) | [#99](https://github.com/chromoany/dsh-notify-me/issues/99): Reported the peer version gate on DSH 0.4.0-alpha.1 |
+| [@immofon](https://github.com/immofon) | [#100](https://github.com/chromoany/dsh-notify-me/issues/100): Requested support for DSH `0.4.0-alpha.1` (1.28.17) |
 
 </details>
 
