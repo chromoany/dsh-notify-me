@@ -1453,6 +1453,71 @@ async function goalRoundsSilent() {
   console.log('goal rounds OK: active goal stays quiet, its last round reports, no projection still reports');
 }
 
+// #101: a parent can finish a turn before its background workers return.
+async function subagentParentRounds() {
+  for (const ignoreSubagent of [true, false]) {
+    const { mod, win, doc, events } = bootBundle();
+    const host = buildHost({ withSplitStatus: true });
+    mod.apply(host.ctx);
+    win.__dshNotifyMe.setConfig({ ignoreSubagent });
+    win.__dshNotifyMe.onEvent = (kind, payload) => events.push({ kind, ...payload });
+    doc.hidden = true; doc.visibilityState = 'hidden';
+    const done = () => events.filter(e => e.kind === 'done').map(e => e.body);
+    const list = (running, childRunning) => {
+      const byId = {
+        s1: { displayTitle: '当前', retainedBy: { mainView: 1 } },
+        s2: { displayTitle: '主对话', running },
+        worker: { displayTitle: '子代理', origin: 'subagent', parentId: 's2', running: childRunning },
+        fork: { parentId: 's2', running: true },
+        other: { origin: 'subagent', parentId: 's1', running: true },
+      };
+      host.setList({ ids: Object.keys(byId), byId, phase: 'ready' });
+      host.notifyList();
+    };
+    const unread = value => {
+      host.setStatus(new Map([['s2', statusRow(null, { running: !value, completionUnread: value })]]));
+      host.notifyStatus();
+    };
+    list(true, true);
+    unread(true);
+    list(false, true);
+    assert(!done().length, 'neither unread nor running edge should announce the parent while its child runs');
+    list(false, false);
+    host.notifyStatus();
+    assert(done().join() === (ignoreSubagent ? '' : '子代理'), 'child end must not replay the parent completion');
+    events.length = 0;
+    unread(false);
+    list(true, false);
+    list(false, false);
+    unread(true);
+    assert(done().join() === '主对话', 'next parent round alerts once despite a fork and an unrelated worker');
+    for (const cleanup of host.cleanups) cleanup();
+  }
+
+  // The selected conversation finishes through its face. A catalog row can
+  // still say idle when the host has already pushed a running status.
+  const { mod, win, events } = bootBundle();
+  const host = buildHost({ withSplitStatus: true, statusServiceName: 'uiSession:sessionStatus' });
+  mod.apply(host.ctx);
+  win.__dshNotifyMe.setConfig({ donePolicy: 'always' });
+  win.__dshNotifyMe.onEvent = (kind, payload) => events.push({ kind, ...payload });
+  host.setList({ current: 's1', ids: ['s1', 'worker'], byId: {
+    s1: { displayTitle: '当前' }, worker: { origin: 'subagent', parentId: 's1', running: false },
+  } });
+  host.notifyList();
+  for (const running of [true, false]) {
+    host.setStatus(new Map([['worker', statusRow(null, { running })]]));
+    host.notifyStatus();
+    for (const active of [true, false]) {
+      host.setFace({ ...host.faceSnap(), running: active });
+      host.notifyFace();
+    }
+    assert(events.filter(e => e.kind === 'done').length === (running ? 0 : 1),
+      'the current parent waits for its child even under the always policy');
+  }
+  for (const cleanup of host.cleanups) cleanup();
+}
+
 // ─────────────── approval quick-decision bridge (1.3.0) ───────────────
 // Action buttons only exist on persistent notifications, so the bundle is
 // dual-context: the exact same bytes also register as a Service Worker whose
@@ -3379,12 +3444,20 @@ function settingsSoundRows() {
 // 列表变化就是 O(行数 × 会话数):实测 0.2.0-rc.2、482 个会话、页面空闲时,
 // 这个函数占 CPU profile 自身耗时的 5.9%~6.5%,是该页面最热的 JS 函数。
 // 断言不靠计时:数 byId 被 for-in 枚举了几次(推导一次 = 枚举一次)。
-function listChangeEnumerations(rows) {
+function listChangeEnumerations(rows, withWorkers = false) {
   const b = bootBundle();
   const host = buildHost({ withSessionStatus: true });
   b.mod.apply(host.ctx);
   const byId = {};
   for (let i = 1; i < rows; i += 1) byId['s' + i] = { displayTitle: '后台 ' + i, retainedBy: {} };
+  if (withWorkers) {
+    const status = new Map();
+    for (let i = 1; i < rows; i += 1) {
+      byId['worker' + i] = { origin: 'subagent', parentId: 's' + i, running: true };
+      status.set('s' + i, statusRow(null, { running: false, completionUnread: true }));
+    }
+    host.setStatus(status);
+  }
   // 主视图那一行放最后:兜底推导循环要走满全表才找得到它(最坏位置)
   byId['cur'] = { displayTitle: '当前会话', retainedBy: { mainView: 1 } };
   let enumerations = 0;
@@ -3405,6 +3478,8 @@ async function listChangeDerivation() {
   const large = listChangeEnumerations(40);
   assert(small === large,
     'one list change must cost the same for 4 and 40 rows, got ' + small + ' vs ' + large + ' byId enumerations');
+  assert(listChangeEnumerations(4, true) === listChangeEnumerations(40, true),
+    'restoring many unread parents should share one running-subagent lookup');
   console.log('list-change derivation OK: byId enumerated ' + small + ' time(s) for 4 rows and ' + large + ' for 40 (constant)');
 }
 
@@ -6481,6 +6556,7 @@ async function doneReplySnippetRoute() {
   await dockBadgeHostFailures();
   await dockBadgeWhileAway();
   await goalRoundsSilent();
+  await subagentParentRounds();
   pendingPanelUi();
   await quickActionsHost();
   await desktopRaiseChannel();

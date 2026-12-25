@@ -301,6 +301,40 @@ try {
     globalThis.fetch = realFetch;
   }
 
+  // #101: track workers even while the page owns delivery or children are muted.
+  for (const includeSubagents of [false, true]) {
+    const calls = captureFetch();
+    const h = bootHost(baseConfig({ includeSubagents }));
+    const child = session('worker', { origin: 'subagent', parentSession: ALPHA.header.id });
+    const sibling = session('sibling', { origin: 'subagent', parentSession: ALPHA.header.id });
+    const start = s => h.emit(s, { type: 'turn/start' });
+    const end = s => h.emit(s, { type: 'turn/end', data: { reason: { kind: 'completed' } } });
+    await h.beat(JSON.stringify({ alive: true }));
+    start(child);
+    start(sibling);
+    await h.beat(JSON.stringify({ alive: false }));
+    end(ALPHA);
+    h.emit(ALPHA, { type: 'approval/asked', data: { id: 'ask', toolName: 'shell' } });
+    await waitFor(() => calls.length > 0, 'parent approval during delegation');
+    assert(calls.length === 1 && JSON.parse(calls[0].body).type === 'warning',
+      'only the approval alerts while both children run');
+    end(child);
+    end(ALPHA);
+    if (includeSubagents) await waitFor(() => calls.length >= 2, 'included worker completion');
+    await sleep(30);
+    assert(calls.length === (includeSubagents ? 2 : 1), 'the sibling still holds the parent open');
+    h.disposed(sibling);
+    start(session('fork', { parentSession: ALPHA.header.id }));
+    start(session('unrelated', { origin: 'subagent', parentSession: 'elsewhere' }));
+    end(ALPHA);
+    await waitFor(() => calls.length === (includeSubagents ? 3 : 2), 'next parent completion after disposal');
+    start(child);
+    h.emit(ALPHA, { type: 'turn/end', data: { reason: { kind: 'error' } } });
+    await waitFor(() => calls.length === (includeSubagents ? 4 : 3), 'parent failure during delegation');
+    assert(JSON.parse(calls.at(-1).body).body.includes('error'), 'an abnormal end still names the reason');
+    globalThis.fetch = realFetch;
+  }
+
   // 7) An expired lease is as good as a closed page: a tab that crashed never
   // sent its `alive:false`.
   {

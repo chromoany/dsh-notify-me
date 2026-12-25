@@ -2,6 +2,12 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.19] — 2026-12-25
+
+### 修复
+
+- 主对话结束一轮时，如果仍有直属子代理在运行，页面和宿主兜底都会跳过本轮「回复完成」提醒。子代理全部结束后，主对话再完成一轮时照常提醒（[#101](https://github.com/chromoany/dsh-notify-me/issues/101)）。
+
 ## [1.28.18] — 2026-12-24
 
 ### 修复
