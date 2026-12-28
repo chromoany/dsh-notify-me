@@ -5686,12 +5686,15 @@ function pendingPanelUi() {
   const host = sb.host;
   host.ctx.uiWorkspace.workspaces = {
     list: {
-      getSnapshot: () => ({ items: [{ workspaceId: 'w1', title: '工作区一', sessionIds: ['s-pending', 's-plan'] }] }),
+      getSnapshot: () => ({
+        items: [{ workspaceId: 'w1', title: '工作区一', sessionIds: ['s-pending', 's-plan', 's-archived'] }],
+        archivedSessionIds: ['s-archived'],
+      }),
       subscribe: () => () => {},
     },
   };
   host.setList({
-    ids: ['s-pending', 's-plan', 's-approve', 's-unread', 's-muted', 's-quiet'],
+    ids: ['s-pending', 's-plan', 's-approve', 's-unread', 's-muted', 's-quiet', 's-archived'],
     byId: {
       's-pending': { displayTitle: '排查构建', retainedBy: { mainView: 1 } },
       's-plan': { displayTitle: '确认方案', retainedBy: {} },
@@ -5699,6 +5702,7 @@ function pendingPanelUi() {
       's-unread': { displayTitle: '整理发布说明', retainedBy: {} },
       's-muted': { displayTitle: '已静音对话', retainedBy: {} },
       's-quiet': { displayTitle: '安静对话', retainedBy: {} },
+      's-archived': { displayTitle: '已归档对话', retainedBy: {} },
     },
     phase: 'ready',
   });
@@ -5708,6 +5712,7 @@ function pendingPanelUi() {
     ['s-unread', statusRow(null, { completionUnread: true })],
     ['s-quiet', statusRow(null, {})],
     ['s-muted', statusRow(approval('a:muted'))],
+    ['s-archived', statusRow(approval('a:archived'), { completionUnread: true })],
     ['s-approve', statusRow(approval('a:approve'))],
     ['s-plan', statusRow(planReview('p:plan'))],
     ['s-pending', statusRow(question('q:pending'))],
@@ -5743,8 +5748,8 @@ function pendingPanelUi() {
   assert(panelText.indexOf(zh.pendingApproval) !== -1 && panelText.indexOf(zh.pendingPlan) !== -1 && panelText.indexOf(zh.pendingQuestion) !== -1 && panelText.indexOf(zh.pendingDone) !== -1,
     'every row names why it is waiting');
   assert(panelText.indexOf('工作区一') !== -1, 'rows show the workspace title when the host has one');
-  assert(panelText.indexOf('已静音对话') === -1 && panelText.indexOf('安静对话') === -1,
-    'muted and settled conversations are not listed');
+  assert(panelText.indexOf('已静音对话') === -1 && panelText.indexOf('安静对话') === -1 && panelText.indexOf('已归档对话') === -1,
+    'muted, settled and archived conversations are not listed');
 
   const next = [];
   walk(panel);
@@ -5771,6 +5776,78 @@ function pendingPanelUi() {
   assert(host.opened.length === 2, 'opening rows is the only navigation the panel performs');
   sb.cleanup();
   console.log('pending panel OK: waiting rows sorted and labelled, workspace shown, rows open sessions, empty state works');
+}
+
+function archivedSessionsExcluded() {
+  console.log('\n— archived sessions: hidden from pending, badge and alerts —');
+  const painted = [];
+  const b = bootBundle({
+    extend(sandbox) {
+      sandbox.navigator = {
+        setAppBadge(n) { painted.push(n); },
+        clearAppBadge() { painted.push(0); },
+      };
+    },
+  });
+  const host = buildHost({ withSessionStatus: true, withWorkspace: true });
+  let workspaceSnapshot = {
+    items: [{ workspaceId: 'w1', title: '工作区一', sessionIds: ['s1', 's2', 's-archived'] }],
+    archivedSessionIds: [],
+  };
+  const workspaceListeners = [];
+  host.ctx.uiWorkspace.workspaces = {
+    list: {
+      getSnapshot: () => workspaceSnapshot,
+      subscribe: (fn) => {
+        workspaceListeners.push(fn);
+        return () => {
+          const i = workspaceListeners.indexOf(fn);
+          if (i !== -1) workspaceListeners.splice(i, 1);
+        };
+      },
+    },
+  };
+  const notifyWorkspace = () => { for (const fn of [...workspaceListeners]) fn(); };
+  const cur = { running: false, displayTitle: '当前会话', retainedBy: { mainView: 1 } };
+  const other = (extra) => Object.assign({ running: false, displayTitle: '其他', retainedBy: {} }, extra || {});
+  b.mod.apply(host.ctx);
+  host.setList({
+    ids: ['s1', 's2', 's-archived'],
+    byId: { s1: cur, s2: other(), 's-archived': other({ displayTitle: '已归档对话' }) },
+    phase: 'ready',
+    projectionsBySession: {},
+  });
+  host.notifyList();
+  host.setStatus(new Map([
+    ['s1', statusRow(null, { running: false })],
+    ['s2', statusRow(null, { running: false, completionUnread: true })],
+    ['s-archived', statusRow(null, { running: false, completionUnread: true })],
+  ]));
+  host.notifyStatus();
+  assert(painted[painted.length - 1] === 2, 'two waiting conversations paint 2, got ' + JSON.stringify(painted));
+
+  workspaceSnapshot = { ...workspaceSnapshot, archivedSessionIds: ['s-archived'] };
+  notifyWorkspace();
+  assert(painted[painted.length - 1] === 1, 'archiving a waiting session lowers the badge, got ' + JSON.stringify(painted));
+
+  b.events.length = 0;
+  host.setStatus(new Map([
+    ['s1', statusRow(null, { running: false })],
+    ['s2', statusRow(null, { running: false, completionUnread: true })],
+    ['s-archived', statusRow(approval('a:archived', { sessionId: 's-archived' }), { running: false, completionUnread: true })],
+  ]));
+  host.notifyStatus();
+  assert(!b.events.some((e) => e.sessionId === 's-archived'),
+    'an archived session raises no alert, got ' + JSON.stringify(b.events));
+  assert(painted[painted.length - 1] === 1, 'an archived session stays out of the badge, got ' + JSON.stringify(painted));
+
+  workspaceSnapshot = { ...workspaceSnapshot, archivedSessionIds: [] };
+  notifyWorkspace();
+  assert(painted[painted.length - 1] === 2, 'unarchiving brings the waiting session back, got ' + JSON.stringify(painted));
+
+  for (const c of [...host.cleanups]) c();
+  assert(workspaceListeners.length === 0, 'archived-session subscription is disposed with the plugin');
+  console.log('archived sessions OK: panel, badge and alerts ignore them, archiving and unarchiving take effect immediately');
 }
 
 // ── issue #51: Android Chrome refuses the Notification constructor ─────────
@@ -6558,6 +6635,7 @@ async function doneReplySnippetRoute() {
   await goalRoundsSilent();
   await subagentParentRounds();
   pendingPanelUi();
+  archivedSessionsExcluded();
   await quickActionsHost();
   await desktopRaiseChannel();
   await macNativeClickPoll();
