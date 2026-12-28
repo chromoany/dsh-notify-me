@@ -592,6 +592,8 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 <a href="https://github.com/joyatcloudfall"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/joyatcloudfall.png" width="40" height="40" alt="@joyatcloudfall" title="joyatcloudfall"></a>
 <a href="https://github.com/sryimnoob123"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/sryimnoob123.png" width="40" height="40" alt="@sryimnoob123" title="sryimnoob123"></a>
 <a href="https://github.com/aiyinduiwoxiao"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/aiyinduiwoxiao.png" width="40" height="40" alt="@aiyinduiwoxiao" title="aiyinduiwoxiao"></a>
+<a href="https://github.com/stvsl"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/stvsl.png" width="40" height="40" alt="@stvsl" title="stvsl"></a>
+<a href="https://github.com/a452149367-ops"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/a452149367-ops.png" width="40" height="40" alt="@a452149367-ops" title="a452149367-ops"></a>
 
 <details>
 <summary>Show</summary>
@@ -663,6 +665,8 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 | [@sryimnoob123](https://github.com/sryimnoob123) | [#99](https://github.com/chromoany/dsh-notify-me/issues/99): Reported the peer version gate on DSH 0.4.0-alpha.1 |
 | [@immofon](https://github.com/immofon) | [#100](https://github.com/chromoany/dsh-notify-me/issues/100): Requested support for DSH `0.4.0-alpha.1` (1.28.17) |
 | [@aiyinduiwoxiao](https://github.com/aiyinduiwoxiao) | [#101](https://github.com/chromoany/dsh-notify-me/issues/101): Reported premature parent alerts while subagents were running, provided an event timeline and suggested a fix (1.28.19) |
+| [@stvsl](https://github.com/stvsl) | [#102](https://github.com/chromoany/dsh-notify-me/issues/102): Asked for a declared DSH plugin icon so the Plugin Manager stops falling back to the default placeholder (1.28.20) |
+| [@a452149367-ops](https://github.com/a452149367-ops) | [#103](https://github.com/chromoany/dsh-notify-me/issues/103) / [#104](https://github.com/chromoany/dsh-notify-me/pull/104): Reported and fixed archived conversations still appearing in Pending, the app badge and alerts, and opening them landing on a blank conversation (1.28.20) |
 
 </details>
 

@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",
+  "icon": "./assets/plugin-icon.svg",
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
@@ -34,7 +35,8 @@
     "lib/win-toast-activator.ps1",
     "lib/win-focus-host.cs",
     "lib/win-focus-host.js",
-    "assets/toast-icon.png"
+    "assets/toast-icon.png",
+    "assets/plugin-icon.svg"
   ],
   "keywords": [
     "deepseek-harness",
