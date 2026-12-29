@@ -15,7 +15,7 @@
 [![test](https://github.com/chromoany/dsh-notify-me/actions/workflows/test.yml/badge.svg)](https://github.com/chromoany/dsh-notify-me/actions/workflows/test.yml)
 [![DSH Web and Desktop](https://img.shields.io/badge/DSH-Web%20%7C%20Desktop-blue?style=flat-square)](#安裝)
 [![Package size](https://img.shields.io/npm/unpacked-size/dsh-notify-me?style=flat-square&label=package%20size)](https://www.npmjs.com/package/dsh-notify-me)
-[![DSH Compatibility](https://img.shields.io/badge/DSH-%E5%B7%B2%E9%81%A9%E9%85%8D%200.4.0--alpha.1%20Web%20%2F%200.3.0--rc.1-6366f1.svg?style=flat-square)](#相容性)
+[![DSH Compatibility](https://img.shields.io/badge/DSH-%E5%B7%B2%E9%81%A9%E9%85%8D%200.4.0--alpha.1%20Web%20%2F%20Desktop-6366f1.svg?style=flat-square)](#相容性)
 [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
 </div>
@@ -29,7 +29,7 @@ DSH Web / Desktop 的通知插件，讓你敢不開完整存取，也不必一�
 - **人走開但視窗沒走**：視窗留在最前台、人卻離開座位，超過 3 分鐘沒有輸入也算離開，該提醒的照常提醒；收到的那條通知不會在你回來之前自己消失，一回到頁面（點工作列、Alt+Tab、點通知都算）就收起（想讓它在回到頁面後繼續留著，開啟「回到頁面也保留提醒」）。
 - **離開電腦時**：可選轉發到 Discord、Bark、Gotify、飛書群機器人、Server酱、WxPusher、Telegram 或自己的 Webhook。
 - **不用盯著側欄**：工作列 / Dock 圖示帶角標，顯示還有幾個對話在等你（預設開）；開啟對話、答掉等待或把它靜音，數字就自己降下去，平台沒有角標介面時不畫。
-- **找到是誰在等你**：側欄的「待處理」頁把有待答請求或回覆完成但未讀的對話列在一起，標出是待核准、方案待確認、待回答還是回覆已完成，以及它所屬的工作區；點一列或「開啟下一個」就回到對應對話，靜音對話不會出現。
+- **找到是誰在等你**：側欄的「待處理」頁把有待答請求或回覆完成但未讀的對話列在一起，標出是待核准、方案待確認、待回答還是回覆已完成，以及它所屬的工作區；點一列或「開啟下一個」就回到對應對話，靜音或已歸檔的對話不會出現。
 - **連頁面都關掉時**：可選讓宿主行程兜底——頁面不在時宿主繼續把「需要你操作」「回覆完成」推到你的閘道；也可以只開同源中繼，讓頁面夠到要認證的閘道。兩項預設關，設定寫在 profile 的 patch 層（見[頁面關閉後：宿主側兜底與同源中繼](#頁面關閉後宿主側兜底與同源中繼)）。
 
 ## 效果預覽

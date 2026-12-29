@@ -1,6 +1,6 @@
 # docs
 
-这里放的是仓库自己的材料，插件运行用不到：npm 包的 `files` 白名单只有 `lib/`、`cordis.patch.yml`、`README.md`、`CHANGELOG.md` 和 `LICENSE`。
+这里放的是仓库自己的材料，插件运行用不到。npm 包实际包含哪些文件，以 [`package.json`](../package.json) 的 `files` 白名单为准；`docs/` 下的说明、头图和贡献者头像不会打进包里。
 
 三份译文（`README.en.md` / `README.zh-TW.md` / `README.ru.md`）也在这个目录，**不要放回仓库根目录**：npm 打包时在根目录 glob `{README,README.*}`，取第一个匹配到的 `.md`（实测是逆字典序，`README.zh-TW.md` 排在 `README.md` 前面），四份并排时 npm 页面上展示的会是繁体版。放在子目录里 glob 不递归，根目录只剩 `README.md`，展示才稳定。
 
@@ -37,4 +37,4 @@ README 用的是 `raw.githubusercontent.com` 绝对地址，换图后 Markdown �
 
 ## 头像
 
-`contributors/` 里每位贡献者一张 48×48 PNG（32 位带 alpha，与其余头像同尺寸），文件名就是 GitHub 用户名，README 里按 40×40 显示。四角必须透明、整张呈圆形：4× 超采样画圆再缩到 48，边缘才平滑；圆心落在 (23.5, 23.5)、半径 24 的内切圆，边缘像素 alpha 落在 254–255，所有头像共用这一张遮罩。GitHub 返回的头像常是带底色的正方形，落盘后要重做圆形遮罩。加人时改动三处：这里的图片；四份 README（根目录 `README.md` 与这里的三份译文）致谢区**正文外那排头像**里加一个 `<a href="https://github.com/用户名"><img src="…/contributors/用户名.png" width="40" height="40" alt="@用户名" title="用户名"></a>`；同一节 `<details>` 折叠表格里加一行 `| [@用户名](https://github.com/用户名) | 贡献 |`。四份行数与顺序必须一致，头像排和表格行一一对应，顺序沿用首次贡献的先后。致谢区只把头像排留在正文外、明细一律折进 `<details>`，是为了让人一眼看见「都有谁」而不被四十多行贡献说明占掉两屏。GitHub 的 `avatars.githubusercontent.com` 有时不管扩展名直接返回 JPEG（`dsadw` 那次就是），落盘后按 PNG 重存一遍再进仓库。
+`contributors/` 里每位贡献者一张 48×48 PNG（32 位带 alpha，与其余头像同尺寸），文件名就是 GitHub 用户名，README 里按 40×40 显示。四角必须透明、整张呈圆形：4× 超采样画圆再缩到 48，边缘才平滑；圆心落在 (23.5, 23.5)、半径 24 的内切圆，边缘像素 alpha 落在 254–255，所有头像共用这一张遮罩。GitHub 返回的头像常是带底色的正方形，落盘后要重做圆形遮罩。加人时改动三处：这里的图片；四份 README（根目录 `README.md` 与这里的三份译文）致谢区**正文外那排头像**里加一个 `<a href="https://github.com/用户名"><img src="…/contributors/用户名.png" width="40" height="40" alt="@用户名" title="用户名"></a>`；同一节 `<details>` 折叠表格里加一行 `| [@用户名](https://github.com/用户名) | 贡献 |`。四份 README 的头像顺序和表格行顺序必须一致；同一人多次贡献时头像只有一张、表格里仍可逐条列多行，头像与贡献者一一对应而不是与表格行一一对应。顺序沿用首次贡献的先后。致谢区只把头像排留在正文外、明细一律折进 `<details>`，是为了让人一眼看见「都有谁」而不被四十多行贡献说明占掉两屏。GitHub 的 `avatars.githubusercontent.com` 有时不管扩展名直接返回 JPEG（`dsadw` 那次就是），落盘后按 PNG 重存一遍再进仓库。

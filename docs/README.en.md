@@ -15,7 +15,7 @@
 [![test](https://github.com/chromoany/dsh-notify-me/actions/workflows/test.yml/badge.svg)](https://github.com/chromoany/dsh-notify-me/actions/workflows/test.yml)
 [![DSH Web and Desktop](https://img.shields.io/badge/DSH-Web%20%7C%20Desktop-blue?style=flat-square)](#installation)
 [![Package size](https://img.shields.io/npm/unpacked-size/dsh-notify-me?style=flat-square&label=package%20size)](https://www.npmjs.com/package/dsh-notify-me)
-[![DSH Compatibility](https://img.shields.io/badge/DSH-tested%200.4.0--alpha.1%20Web%20%2F%200.3.0--rc.1-6366f1.svg?style=flat-square)](#compatibility)
+[![DSH Compatibility](https://img.shields.io/badge/DSH-tested%200.4.0--alpha.1%20Web%20%2F%20Desktop-6366f1.svg?style=flat-square)](#compatibility)
 [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
 </div>
@@ -29,7 +29,7 @@ A notification plugin for DSH Web / Desktop, so you can afford to keep full acce
 - **When you walk off but the window stays in front:** over 3 minutes without input counts as away, and the alert still fires as usual; the toast that arrived does not clear itself before you come back, and is withdrawn the moment you are back at the page (taskbar, Alt-Tab or the toast itself) — turn on "keep alerts when you come back" to let it wait there instead.
 - **When you leave your computer:** optionally forward alerts to Discord, Bark, Gotify, Feishu group bots, ServerChan, WxPusher, Telegram, or your own webhook.
 - **Without watching the sidebar:** a taskbar or Dock badge shows how many conversations are waiting for you (on by default); opening one, answering the wait or muting it drops the number, and platforms without the badge API draw nothing.
-- **See who is waiting:** the sidebar's Pending page lists conversations with a pending request or a finished, unread reply, names the reason (approval, plan review, question, or reply finished) and its workspace, and jumps to a conversation when you click a row or Open next. Muted conversations stay out.
+- **See who is waiting:** the sidebar's Pending page lists conversations with a pending request or a finished, unread reply, names the reason (approval, plan review, question, or reply finished) and its workspace, and jumps to a conversation when you click a row or Open next. Muted and archived conversations stay out.
 - **When you close the page entirely:** optional host-side fallback — with no page open the host process keeps pushing "needs you" / "reply finished" to your gateway; or turn on just the same-origin relay so the page can reach an authenticated gateway. Both are off by default and configured in the profile's patch layer (see [After the page closes: host-side fallback and the same-origin relay](#after-the-page-closes-host-side-fallback-and-the-same-origin-relay)).
 
 ## UI Preview
