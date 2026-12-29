@@ -25,6 +25,11 @@ function assert(cond, msg) { if (!cond) throw new Error('ASSERT FAILED: ' + msg)
 
 const mac = await import(pathToFileURL(path.join(ROOT, 'lib', 'mac-notify.js')).href);
 assert(mac.MAC_NOTIFY_ROUTE === '/__dsh-notify-me/mac-notify', 'MAC_NOTIFY_ROUTE is the path the page calls');
+const swiftSource = fs.readFileSync(path.join(ROOT, 'macos', 'DSHNotify.swift'), 'utf8');
+const authWait = swiftSource.match(/let authorizationTimeoutSeconds = (\d+)/);
+assert(authWait && Number(authWait[1]) >= 120, 'the helper waits at least two minutes for the authorization prompt');
+assert(mac.MAC_HELPER_POST_TIMEOUT_MS > Number(authWait[1]) * 1000,
+  'the host waits longer than the helper so its own ERROR=timeout reaches the page');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-notify-me-mac-'));
 const bundle = path.join(tmp, 'Stub Notify.app');
@@ -57,7 +62,7 @@ function fakeExec(file, args, cb) {
 }
 
 /** Mount the route and hand back whatever it registered. */
-function mount(config = {}) {
+function mount(config = {}, extra = {}) {
   const routes = [];
   const ctx = {
     effect(fn) { fn(); return () => {}; },
@@ -67,6 +72,7 @@ function mount(config = {}) {
     spawn: fakeSpawn,
     execFile: fakeExec,
     clickFile: clickFile,
+    ...extra,
   });
   return routes;
 }
@@ -162,6 +168,26 @@ try {
     JSON.parse(denied.body).detail === helperResult.out.trim(), 'OS authorization failure reaches the page verbatim');
   helperResult = { code: 0, out: 'OK\n' };
 
+  // The host gives the helper time to wait for the system authorization prompt;
+  // a stuck helper is still killed, and the timeout is reported to the page.
+  let hungKilled = false;
+  function hangingSpawn(bin, args, opts) {
+    spawned.push({ bin, args, opts });
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stdout.setEncoding = () => {};
+    child.kill = () => { hungKilled = true; };
+    return child;
+  }
+  const waited = mount({ appPath: bundle }, { spawn: hangingSpawn, helperTimeoutMs: 25 });
+  const started = Date.now();
+  const timedOut = await call(waited[0].handler, 'POST', { 'x-dsh-notify-me-mac': 'notify' }, '{"title":"wait"}');
+  const timedBody = JSON.parse(timedOut.body);
+  assert(timedOut.status === 502 && timedBody.ok === false && timedBody.detail === 'timeout',
+    'a helper that never answers is reported as a timeout, got ' + timedOut.status + ' ' + timedOut.body);
+  assert(hungKilled, 'the host kills a helper that never answers');
+  assert(Date.now() - started < 2000, 'the injected timeout expires promptly');
+
   // 3b. Back-at-the-page withdrawal: a remove spawn, not another notification.
   spawned.length = 0;
   const removed = await call(handler, 'POST', { 'x-dsh-notify-me-mac': 'notify' },
@@ -213,4 +239,4 @@ try {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
-console.log('mac notify route OK: desktop gate, probe (incl. built-after-mount), 405/403/501/400, helper argv, id, remove, click hand-off');
+console.log('mac notify route OK: desktop gate, probe (incl. built-after-mount), 405/403/501/400, helper argv, id, authorization wait, timeout, remove, click hand-off');

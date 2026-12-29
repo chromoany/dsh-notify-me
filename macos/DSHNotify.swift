@@ -58,6 +58,11 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
             return
         }
         let center = UNUserNotificationCenter.current()
+        // A permission prompt waits for the user and can stay open for minutes.
+        // Exiting before the answer makes macOS withdraw the prompt; following
+        // launches then see not-authorized without asking again (issue #96).
+        // Keep the host's helper timeout slightly higher than this value.
+        let authorizationTimeoutSeconds = 180
         center.requestAuthorization(options: [.alert, .sound]) { granted, error in
             guard granted else {
                 print("ERROR=not-authorized \(error?.localizedDescription ?? "")")
@@ -87,7 +92,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
                 exit(0)
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(authorizationTimeoutSeconds)) {
             print("ERROR=timeout")
             exit(3)
         }

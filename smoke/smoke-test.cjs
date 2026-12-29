@@ -2386,7 +2386,7 @@ async function macNativeClickPoll() {
 async function macHelperDiagnostics() {
   console.log('\n— macOS helper diagnostics: unbuilt helper is named, not reported sent —');
   const MAC_ROUTE = '/__dsh-notify-me/mac-notify';
-  const state = { gets: 0, posts: 0, enabled: false, reason: 'helper-missing' };
+  const state = { gets: 0, posts: 0, enabled: false, reason: 'helper-missing', postStatus: 200, postBody: { ok: true, detail: 'OK' } };
   const reply = (status, body) => Promise.resolve({
     ok: status >= 200 && status < 300,
     status,
@@ -2400,7 +2400,7 @@ async function macHelperDiagnostics() {
       return reply(200, { ok: true, enabled: state.enabled, reason: state.reason, click: null });
     }
     state.posts += 1;
-    return reply(200, { ok: true, detail: 'OK' });
+    return reply(state.postStatus, state.postBody);
   };
   const boot = settingsBoot(null, null, {
     withNotification: true,
@@ -2440,9 +2440,23 @@ async function macHelperDiagnostics() {
   const sent = boot.renderNow();
   assert(sent.indexOf('已发送测试提醒') !== -1, 'a reachable helper reports the test as sent, got ' + sent);
   assert(sent.indexOf('已就绪') !== -1, 'the row flips to ready after the rebuild, got ' + sent);
+
+  // A denied permission must not read as "sent": the feedback and the
+  // diagnostics row both point at System Settings while keeping the helper's
+  // diagnostic intact.
+  state.postStatus = 502;
+  state.postBody = { ok: false, detail: 'ERROR=not-authorized Notifications are not allowed for this application' };
+  button.props.onClick();
+  await sleep(40);
+  assert(state.posts === 2, 'the denied test still posts to the helper, got ' + state.posts);
+  const denied = boot.renderNow();
+  assert(denied.indexOf('已发送测试提醒') === -1, 'a denied helper never reports the test as sent');
+  assert(denied.indexOf('ERROR=not-authorized') !== -1, 'the helper diagnostic stays visible, got ' + denied);
+  assert(denied.indexOf('系统未授予通知权限') !== -1, 'the denied test points at System Settings, got ' + denied);
+  assert(String(boot.debugNow().macNativeLast).indexOf('not-authorized') !== -1, 'debug() keeps the denied verdict');
   boot.cleanup();
 
-  console.log('macOS helper diagnostics OK: missing helper named in the row and the button, ready after rebuild');
+  console.log('macOS helper diagnostics OK: missing helper named in the row and the button, ready after rebuild, denied permission explained');
 }
 
 // ── Windows native approval toast: a body click raises the window ───────────
