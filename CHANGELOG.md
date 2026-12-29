@@ -2,6 +2,20 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.21] — 2026-12-29
+
+### 修复
+
+- macOS 通知助手等待授权弹窗的时间由 20 秒延长到 180 秒，宿主等待 185 秒，避免系统授权弹窗刚出现就被超时退出打断。遇到 `ERROR=not-authorized` 时，设置页诊断行与测试按钮会提示去「系统设置 → 通知 → DSH Notify」开启通知（[#96](https://github.com/chromoany/dsh-notify-me/issues/96)）。
+
+### 测试
+
+- 补充助手授权等待常量、宿主超时可注入的回归断言，以及 `not-authorized` 时设置页与测试按钮的提示检查。
+
+### 文档
+
+- 四语 README 更新 macOS 授权说明，并补充复现与建议的 [@ygttygtt](https://github.com/ygttygtt) 致谢。
+
 ## [1.28.20] — 2026-12-29
 
 ### 新增
