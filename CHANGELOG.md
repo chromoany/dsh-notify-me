@@ -2,6 +2,20 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [1.28.20] — 2026-12-29
+
+### 新增
+
+- 插件声明了 DSH 插件管理器图标：透明底蓝铃橙点 `assets/plugin-icon.svg`，已加入 npm 包文件清单（[#102](https://github.com/chromoany/dsh-notify-me/issues/102)）。
+
+### 修复
+
+- 已归档会话不再出现在「待处理」清单、应用角标、完成提醒和标题标记中；点击旧的会话通知也不会跳转到已归档会话（[#103](https://github.com/chromoany/dsh-notify-me/issues/103)、[#104](https://github.com/chromoany/dsh-notify-me/pull/104)）。
+
+### 测试
+
+- 补充插件图标清单检查，以及归档/取消归档与角标、提醒、通知点击的回归断言。
+
 ## [1.28.19] — 2026-12-25
 
 ### 修复
