@@ -590,6 +590,7 @@ npm pack --dry-run               # 預覽釋出包
 <a href="https://github.com/magirisyang"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/magirisyang.png" width="40" height="40" alt="@magirisyang" title="magirisyang"></a>
 <a href="https://github.com/DevilSpiderX"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/DevilSpiderX.png" width="40" height="40" alt="@DevilSpiderX" title="DevilSpiderX"></a>
 <a href="https://github.com/joyatcloudfall"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/joyatcloudfall.png" width="40" height="40" alt="@joyatcloudfall" title="joyatcloudfall"></a>
+<a href="https://github.com/ygttygtt"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/ygttygtt.png" width="40" height="40" alt="@ygttygtt" title="ygttygtt"></a>
 <a href="https://github.com/sryimnoob123"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/sryimnoob123.png" width="40" height="40" alt="@sryimnoob123" title="sryimnoob123"></a>
 <a href="https://github.com/aiyinduiwoxiao"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/aiyinduiwoxiao.png" width="40" height="40" alt="@aiyinduiwoxiao" title="aiyinduiwoxiao"></a>
 <a href="https://github.com/stvsl"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/stvsl.png" width="40" height="40" alt="@stvsl" title="stvsl"></a>
@@ -662,6 +663,7 @@ npm pack --dry-run               # 預覽釋出包
 | [@magirisyang](https://github.com/magirisyang) | [#94](https://github.com/chromoany/dsh-notify-me/issues/94) / [#95](https://github.com/chromoany/dsh-notify-me/pull/95)：Windows 桌面端目前對話在失焦 / 最小化後不計入工作列角標的報障，以及依焦點、可見性與閒置狀態重新計算角標的補丁 |
 | [@DevilSpiderX](https://github.com/DevilSpiderX) | [#97](https://github.com/chromoany/dsh-notify-me/issues/97)：回報設定頁的訊息範本只能單行輸入，建議改為獨佔一列的多行編輯框並保留推播換行 |
 | [@joyatcloudfall](https://github.com/joyatcloudfall) | [#96](https://github.com/chromoany/dsh-notify-me/issues/96)：回報 macOS 27.2.1 原生助手授權錯誤，附直接呼叫及系統日誌 |
+| [@ygttygtt](https://github.com/ygttygtt) | [#96](https://github.com/chromoany/dsh-notify-me/issues/96#issuecomment-8175671892)：重現 20 秒授權等待打斷系統彈窗的問題、重新簽名後恢復的驗證，並提出延長等待與 `not-authorized` 引導的建議（1.28.21 修復） |
 | [@sryimnoob123](https://github.com/sryimnoob123) | [#99](https://github.com/chromoany/dsh-notify-me/issues/99)：回報 DSH 0.4.0-alpha.1 的 peer 版本閘門問題 |
 | [@immofon](https://github.com/immofon) | [#100](https://github.com/chromoany/dsh-notify-me/issues/100)：提出支援 DSH `0.4.0-alpha.1` 的需求（1.28.17） |
 | [@aiyinduiwoxiao](https://github.com/aiyinduiwoxiao) | [#101](https://github.com/chromoany/dsh-notify-me/issues/101)：回報子代理執行期間主對話提前提醒，提供事件時間軸和修正建議（1.28.19） |

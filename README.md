@@ -590,6 +590,7 @@ npm pack --dry-run               # 预览发布包
 <a href="https://github.com/magirisyang"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/magirisyang.png" width="40" height="40" alt="@magirisyang" title="magirisyang"></a>
 <a href="https://github.com/DevilSpiderX"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/DevilSpiderX.png" width="40" height="40" alt="@DevilSpiderX" title="DevilSpiderX"></a>
 <a href="https://github.com/joyatcloudfall"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/joyatcloudfall.png" width="40" height="40" alt="@joyatcloudfall" title="joyatcloudfall"></a>
+<a href="https://github.com/ygttygtt"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/ygttygtt.png" width="40" height="40" alt="@ygttygtt" title="ygttygtt"></a>
 <a href="https://github.com/sryimnoob123"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/sryimnoob123.png" width="40" height="40" alt="@sryimnoob123" title="sryimnoob123"></a>
 <a href="https://github.com/aiyinduiwoxiao"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/aiyinduiwoxiao.png" width="40" height="40" alt="@aiyinduiwoxiao" title="aiyinduiwoxiao"></a>
 <a href="https://github.com/stvsl"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/stvsl.png" width="40" height="40" alt="@stvsl" title="stvsl"></a>
@@ -662,6 +663,7 @@ npm pack --dry-run               # 预览发布包
 | [@magirisyang](https://github.com/magirisyang) | [#94](https://github.com/chromoany/dsh-notify-me/issues/94) / [#95](https://github.com/chromoany/dsh-notify-me/pull/95)：Windows 桌面端当前会话在失焦 / 最小化后不计入任务栏角标的报障，以及按焦点、可见性和空闲状态重算角标的补丁 |
 | [@DevilSpiderX](https://github.com/DevilSpiderX) | [#97](https://github.com/chromoany/dsh-notify-me/issues/97)：报告设置页的消息模板只能单行输入，建议改为独占一行的多行编辑框并保留推送换行 |
 | [@joyatcloudfall](https://github.com/joyatcloudfall) | [#96](https://github.com/chromoany/dsh-notify-me/issues/96)：报告 macOS 27.2.1 原生助手授权错误，附直接调用及系统日志 |
+| [@ygttygtt](https://github.com/ygttygtt) | [#96](https://github.com/chromoany/dsh-notify-me/issues/96#issuecomment-8175671892)：补充 20 秒授权等待打断系统弹窗的复现、重新签名后恢复的验证，并提出延长等待与 `not-authorized` 引导的建议（1.28.21 修复） |
 | [@sryimnoob123](https://github.com/sryimnoob123) | [#99](https://github.com/chromoany/dsh-notify-me/issues/99)：报告 DSH 0.4.0-alpha.1 的 peer 版本门控问题 |
 | [@immofon](https://github.com/immofon) | [#100](https://github.com/chromoany/dsh-notify-me/issues/100)：提出支持 DSH `0.4.0-alpha.1` 的需求（1.28.17） |
 | [@aiyinduiwoxiao](https://github.com/aiyinduiwoxiao) | [#101](https://github.com/chromoany/dsh-notify-me/issues/101)：报告子代理运行期间主对话提前提醒，提供事件时间线和修复建议（1.28.19） |
