@@ -2,6 +2,20 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [Unreleased]
+
+### 修复
+
+- Windows 原生 Toast 的激活信息不再在每次 DSH 启动后的首次通知时无条件重写：先只读校验 AppUserModelId 的 DisplayName / 可选 IconUri / CustomActivator、CLSID 的 LocalServer32 和旧协议键；全部一致且旧协议键不存在时零 reg add / reg delete。首次安装只写缺失项，旧协议键仅在确认存在时清理一次，删除失败进入原有重试；值缺失或不一致时只补对应项。只读查询失败回退到完整注册，reg 输出按 Windows 控制台代码页解码以支持非 ASCII 路径。
+
+### 测试
+
+- smoke/win-toast-test.mjs 使用带内存注册表状态的伪 reg，覆盖首次注册、已注册只读复检、单项修复、旧协议键仅清一次与删除失败重试、无旧键不删除、缺图标、GBK 编码的非 ASCII 图标路径，以及查询失败回退和成功缓存。
+
+### 文档
+
+- 四份 README、三份 console-config 与三份 testing 文档同步“首次写入、后续只读校验、何时重新写入”的实际边界，并记录查询/写入失败的既有重试语义。
+
 ## [1.28.21] — 2026-12-29
 
 ### 修复

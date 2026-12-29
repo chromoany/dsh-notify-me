@@ -104,9 +104,65 @@ function fakeSpawn(bin, args, opts) {
   spawned.push({ bin, args, opts, child });
   return child;
 }
+const fakeRegistry = { legacyProtocol: true, values: new Map() };
+function regMissing() {
+  const error = new Error('registry value not found');
+  error.code = 1;
+  error.stderr = 'ERROR: The system was unable to find the specified registry key or value.';
+  return error;
+}
+// A real reg.exe redirect is encoded with the console code page (GBK on
+// Chinese Windows), not UTF-8. Encode one known Chinese word in GBK so the
+// value parser is exercised with a non-ASCII profile path.
+function regOutputBytes(stdout) {
+  if (typeof stdout !== 'string' || !stdout.includes('中文')) return stdout;
+  const parts = stdout.split('中文');
+  const gbk = Buffer.from([0xd6, 0xd0, 0xce, 0xc4]);
+  return Buffer.concat([Buffer.from(parts[0], 'utf8'), gbk, Buffer.from(parts.slice(1).join('中文'), 'utf8')]);
+}
 function fakeExec(file, args, opts, cb) {
   const done = typeof cb === 'function' ? cb : opts;
   execCalls.push({ file, args, opts });
+  if (file !== 'reg') {
+    if (typeof done === 'function') done(null);
+    return;
+  }
+  const op = args[0];
+  if (op === 'query') {
+    const key = args[1];
+    if (key === 'HKCU\\Software\\Classes\\dsh-notify-me') {
+      if (fakeRegistry.legacyProtocol) {
+        return done(null, 'HKEY_CURRENT_USER\\Software\\Classes\\dsh-notify-me\\shell\\open\\command\r\n', '');
+      }
+      const missing = regMissing();
+      return done(missing, '', missing.stderr);
+    }
+    const vi = args.indexOf('/v');
+    const defaultQuery = args.includes('/ve');
+    const name = defaultQuery ? '' : args[vi + 1];
+    const storeKey = key + '\u0000' + name;
+    if (!fakeRegistry.values.has(storeKey)) {
+      const missing = regMissing();
+      return done(missing, '', missing.stderr);
+    }
+    const label = defaultQuery ? '(默认)' : name;
+    const output = 'HKEY_CURRENT_USER\\' + key.slice(18) + '\r\n    ' + label + '    REG_SZ    ' + fakeRegistry.values.get(storeKey) + '\r\n';
+    return done(null, regOutputBytes(output), '');
+  }
+  if (op === 'add') {
+    const vi = args.indexOf('/v');
+    const name = vi >= 0 ? args[vi + 1] : '';
+    const di = args.indexOf('/d');
+    fakeRegistry.values.set(args[1] + '\u0000' + name, args[di + 1]);
+    return done(null);
+  }
+  if (op === 'delete') {
+    if (args[1] === 'HKCU\\Software\\Classes\\dsh-notify-me' && fakeRegistry.legacyProtocol) {
+      fakeRegistry.legacyProtocol = false;
+      return done(null);
+    }
+    return done(regMissing());
+  }
   if (typeof done === 'function') done(null);
 }
 function decodePayload(call) {
@@ -224,44 +280,53 @@ try {
   assert(!('comActivation' in payload), 'the helper gets no activation-branch flag');
   assert(payload.persist === false, 'an approval is not a "never close" reminder');
 
-  assert(execCalls.length === 5, 'the first toast clears the old handler, registers the AUMID, its activator and the icon');
-  assert(execCalls.every((c) => c.opts && c.opts.windowsHide === true),
+  const firstRegCalls = execCalls.slice();
+  const firstQueries = firstRegCalls.filter((c) => c.args[0] === 'query');
+  const firstDeletes = firstRegCalls.filter((c) => c.args[0] === 'delete');
+  const firstAdds = firstRegCalls.filter((c) => c.args[0] === 'add');
+  assert(firstRegCalls.every((c) => c.file === 'reg' && c.opts && c.opts.windowsHide === true),
     'every reg.exe call runs windowless, or the registration flashes a console (#76)');
-  const regs = execCalls.map((c) => c.args.join(' '));
-  // Up to 1.28.5 a `dsh-notify-me://` handler answered the click. It is gone: a
-  // stale key pointing at a script nobody writes any more would raise a WSH
-  // error on the next click of an old toast, so the key is deleted and the
-  // script only after it.
-  assert(execCalls[0].file === 'reg' && regs[0] === 'delete HKCU\\Software\\Classes\\dsh-notify-me /f',
-    'the protocol handler registered by 1.28.5 is removed');
-  assert(!fs.existsSync(legacyHandler), 'the stale handler script goes once its key is gone');
-  assert(regs[1].includes('HKCU\\Software\\Classes\\AppUserModelId\\test.aumid') && regs[1].includes('DisplayName'),
+  assert(firstQueries.length === 5,
+    'before writing, the first toast reads the legacy protocol key and four registration values');
+  // Up to 1.28.5 a `dsh-notify-me://` handler answered the click. A stale key
+  // pointing at a script nobody writes any more would raise a WSH error on the
+  // next click of an old toast, so the key is deleted and the script only
+  // after it — but only because this fresh profile still has the old key.
+  assert(firstDeletes.length === 1
+    && firstDeletes[0].args.join(' ') === 'delete HKCU\\Software\\Classes\\dsh-notify-me /f',
+    'the protocol handler registered by 1.28.5 is removed once');
+  assert(!fakeRegistry.legacyProtocol && !fs.existsSync(legacyHandler),
+    'the stale key is gone and the stale handler script goes once its key is gone');
+  assert(firstAdds.length === 4,
+    'a fresh registration writes the AUMID, its activator, the icon and LocalServer32');
+  const regs = firstAdds.map((c) => c.args.join(' '));
+  assert(regs[0].includes('HKCU\\Software\\Classes\\AppUserModelId\\test.aumid') && regs[0].includes('DisplayName'),
     'the toast AUMID gets the display name the notification header shows');
-  assert(regs[2].includes('\\test.aumid') && regs[2].includes('CustomActivator') && regs[2].includes(win.ACTIVATOR_CLSID),
+  assert(regs[1].includes('\\test.aumid') && regs[1].includes('CustomActivator') && regs[1].includes(win.ACTIVATOR_CLSID),
     'the AUMID names the activator');
   // Issue #66: the toast header icon is read from the AUMID's IconUri, and never
   // extracted from a program — without it every toast shows a blank app mark.
-  assert(regs[3].includes('IconUri') && regs[3].includes(path.join('assets', 'toast-icon.png')),
-    'the AUMID names the packaged bell as its IconUri, got ' + JSON.stringify(regs[3]));
+  assert(regs[2].includes('IconUri') && regs[2].includes(path.join('assets', 'toast-icon.png')),
+    'the AUMID names the packaged bell as its IconUri, got ' + JSON.stringify(regs[2]));
   // Issues #41 and #74: behind a stub CLSID the click is left to a protocol
   // dispatch the shell does not perform on every build. The real local server is
   // what received the click on every build measured so far.
-  assert(regs[4].startsWith('add HKCU\\Software\\Classes\\CLSID\\' + win.ACTIVATOR_CLSID + '\\LocalServer32'),
+  assert(regs[3].startsWith('add HKCU\\Software\\Classes\\CLSID\\' + win.ACTIVATOR_CLSID + '\\LocalServer32'),
     'the activator CLSID gains a LocalServer32');
-  assert(regs[4].includes('win-toast-activator.ps1'), 'the local server is the activator script');
-  assert(regs[4].includes(actionsDir), 'the local server is pointed at the actions directory');
+  assert(regs[3].includes('win-toast-activator.ps1'), 'the local server is the activator script');
+  assert(regs[3].includes(actionsDir), 'the local server is pointed at the actions directory');
   // Issue #76: DcomLaunch always allocates a console for LocalServer32. Wrapping
   // the command in `conhost --headless` gives it one that never draws, even when
   // Windows Terminal is the default terminal.
-  assert(regs[4].includes(conhostPath) && regs[4].includes('--headless'),
-    'the fallback server runs under a headless console, got ' + JSON.stringify(regs[4]));
-  assert(!regs[4].includes('-WindowStyle Hidden'),
+  assert(regs[3].includes(conhostPath) && regs[3].includes('--headless'),
+    'the fallback server runs under a headless console, got ' + JSON.stringify(regs[3]));
+  assert(!regs[3].includes('-WindowStyle Hidden'),
     'the hidden-window flag is gone: it never reached a Terminal-hosted console');
   // DcomLaunch starts the registry copy with no host to follow: a watchdog pid
   // baked into that command would name whoever registered it, and the server
   // would quit as soon as that pid was reused or gone.
-  assert(!regs[4].includes('-WatchPid'),
-    'the registry copy carries no host watchdog, got ' + JSON.stringify(regs[4]));
+  assert(!regs[3].includes('-WatchPid'),
+    'the registry copy carries no host watchdog, got ' + JSON.stringify(regs[3]));
 
   // 3b. Approve click: single use, bound to the approval key.
   writeAction('a1.txt', 'dsh-notify-me://approve?token=' + sentBody.token);
@@ -286,6 +351,118 @@ try {
   writeAction('a3.txt', 'dsh-notify-me://reject?token=' + second.token);
   const rejected = JSON.parse((await call(handler, 'GET')).body);
   assert(rejected.actions.length === 1 && rejected.actions[0].action === 'reject', 'the click is delivered as reject');
+
+  // 3c-bis. A later host process sees the completed identity and activation
+  // record and only verifies it. No reg.exe write, so antivirus registry rules
+  // do not see a delete/add on every DSH restart.
+  const reuseStart = execCalls.length;
+  const reuse = mount();
+  const reused = JSON.parse((await post(reuse[0].handler, { ...APPROVAL, tag: 'reuse-1' })).body);
+  const reuseCalls = execCalls.slice(reuseStart);
+  assert(reused.ok === true && reused.detail === undefined && typeof reused.token === 'string',
+    'a registered profile still posts an approval toast with its buttons');
+  assert(reuseCalls.length === 5 && reuseCalls.every((c) => c.file === 'reg' && c.args[0] === 'query'),
+    'a registered profile only queries the registry: no add or delete, got ' + JSON.stringify(reuseCalls.map((c) => c.args)));
+
+  // 3c-ter. A missing or mismatched value is repaired individually; values
+  // that still match are not rewritten.
+  const appKey = 'HKCU\\Software\\Classes\\AppUserModelId\\test.aumid';
+  const displayStore = appKey + '\u0000DisplayName';
+  const iconStore = appKey + '\u0000IconUri';
+  fakeRegistry.values.set(displayStore, 'Stale Name');
+  fakeRegistry.values.delete(iconStore);
+  const repairStart = execCalls.length;
+  const repair = mount();
+  const repaired = JSON.parse((await post(repair[0].handler, { ...APPROVAL, tag: 'repair-1' })).body);
+  const repairCalls = execCalls.slice(repairStart);
+  const repairWrites = repairCalls.filter((c) => c.args[0] === 'add');
+  assert(repaired.ok === true && repaired.detail === undefined, 'a toast still posts while the stale identity is repaired');
+  assert(repairCalls.every((c) => c.args[0] !== 'delete'),
+    'a missing legacy protocol key is not deleted again');
+  assert(repairWrites.length === 2,
+    'only the stale DisplayName and missing IconUri are rewritten, got ' + JSON.stringify(repairWrites.map((c) => c.args)));
+  assert(repairWrites.some((c) => c.args.includes('DisplayName')) && repairWrites.some((c) => c.args.includes('IconUri')),
+    'the repair covers exactly the mismatched values');
+  const afterRepairStart = execCalls.length;
+  const afterRepair = mount();
+  await post(afterRepair[0].handler, { ...APPROVAL, tag: 'repair-2' });
+  const afterRepairCalls = execCalls.slice(afterRepairStart);
+  assert(afterRepairCalls.length === 5 && afterRepairCalls.every((c) => c.args[0] === 'query'),
+    'once repaired, the next host start returns to read-only checking');
+
+  // 3c-quater. A fresh profile without the obsolete protocol key never asks
+  // reg.exe to delete anything; it only writes the missing identity values.
+  fakeRegistry.legacyProtocol = false;
+  fakeRegistry.values.clear();
+  const freshStart = execCalls.length;
+  const fresh = mount({}, { aumid: 'fresh.aumid' });
+  const freshSent = JSON.parse((await post(fresh[0].handler, { ...APPROVAL, tag: 'fresh-1' })).body);
+  const freshCalls = execCalls.slice(freshStart);
+  const freshDeletes = freshCalls.filter((c) => c.args[0] === 'delete');
+  const freshAdds = freshCalls.filter((c) => c.args[0] === 'add');
+  assert(freshSent.ok === true && freshSent.detail === undefined,
+    'a fresh profile registers and posts the first toast');
+  assert(freshDeletes.length === 0,
+    'a fresh profile without the obsolete protocol key never runs reg delete');
+  assert(freshAdds.length === 4 && freshAdds.every((c) => c.args[1].includes('fresh.aumid') || c.args[1].includes('CLSID')),
+    'a fresh profile writes the four missing registration values, got ' + JSON.stringify(freshAdds.map((c) => c.args)));
+
+  // 3c-quinquies. Without an icon asset the icon value is optional and never
+  // written; the three required values still register.
+  fakeRegistry.values.clear();
+  const noIconStart = execCalls.length;
+  const noIcon = mount({}, { aumid: 'noicon.aumid', iconPath: path.join(tmp, 'gone.png') });
+  const noIconSent = JSON.parse((await post(noIcon[0].handler, { ...APPROVAL, tag: 'noicon-1' })).body);
+  const noIconWrites = execCalls.slice(noIconStart).filter((c) => c.args[0] === 'add');
+  assert(noIconSent.ok === true, 'a missing icon asset still posts the toast');
+  assert(noIconWrites.length === 3 && noIconWrites.every((c) => !c.args.includes('IconUri')),
+    'a missing icon asset writes only the three required values');
+
+  // 3c-sexies. If the obsolete protocol key exists and its delete is refused,
+  // the registration must report failure (and be retried) instead of caching a
+  // misleading ready state while the old key is still present.
+  fakeRegistry.legacyProtocol = true;
+  const deleteRefusal = Object.assign(new Error('reg failed'), { code: 5, stderr: 'ERROR: Access is denied.' });
+  const legacyWarnings = [];
+  const legacyBlocked = mount({}, {
+    aumid: 'noicon.aumid',
+    iconPath: path.join(tmp, 'gone.png'),
+    execFile(file, args, opts, cb) {
+      const done = typeof cb === 'function' ? cb : opts;
+      if (file === 'reg' && args[0] === 'delete') {
+        execCalls.push({ file, args, opts });
+        return done(deleteRefusal);
+      }
+      return fakeExec(file, args, opts, cb);
+    },
+  }, undefined, { warn(message) { legacyWarnings.push(message); } });
+  const blockedSent = JSON.parse((await post(legacyBlocked[0].handler, { ...APPROVAL, tag: 'legacy-blocked' })).body);
+  assert(blockedSent.ok === true && blockedSent.detail === 'activation-unavailable',
+    'a refused legacy-key delete reports the click path unavailable');
+  assert(fakeRegistry.legacyProtocol === true, 'the legacy protocol key remains until a delete succeeds');
+  assert(legacyWarnings.length === 1 && legacyWarnings[0].includes('registration failed')
+    && legacyWarnings[0].includes('Access is denied'),
+    'the refused legacy-key delete is logged as a registration failure');
+  fakeRegistry.legacyProtocol = false;
+
+  // 3c-septies. Non-ASCII values come back in the console code page (GBK on
+  // Chinese Windows). The read-only check must decode them and recognize an
+  // already-registered path instead of rewriting it on every restart.
+  const unicodeIcon = path.join(tmp, '中文.png');
+  fs.writeFileSync(unicodeIcon, '');
+  fakeRegistry.legacyProtocol = false;
+  fakeRegistry.values.clear();
+  const unicodeDeps = { aumid: 'unicode.aumid', iconPath: unicodeIcon };
+  const unicodeFirst = mount({}, unicodeDeps);
+  const unicodeSent = JSON.parse((await post(unicodeFirst[0].handler, { ...APPROVAL, tag: 'unicode-1' })).body);
+  assert(unicodeSent.ok === true && unicodeSent.detail === undefined, 'a non-ASCII icon path registers and posts');
+  const unicodeStart = execCalls.length;
+  const unicodeAgain = mount({}, unicodeDeps);
+  await post(unicodeAgain[0].handler, { ...APPROVAL, tag: 'unicode-2' });
+  const unicodeCalls = execCalls.slice(unicodeStart);
+  assert(unicodeCalls.length === 5 && unicodeCalls.every((c) => c.file === 'reg' && c.args[0] === 'query'),
+    'a GBK-encoded IconUri query still matches, so the next start does not rewrite, got '
+      + JSON.stringify(unicodeCalls.map((c) => c.args)));
 
   // 3d. Body click: raises DSH and carries the session back.
   writeAction('a4.txt', 'dsh-notify-me://open?session=sess-9');
@@ -421,13 +598,18 @@ try {
   const deniedBody = JSON.parse(denied.body);
   assert(denied.status === 200 && deniedBody.ok === true, 'a toast still posts when the registration is refused');
   assert(deniedBody.detail === 'activation-unavailable', 'the page is told the click path is missing');
-  // The stale-handler delete is best effort: it may fail on a profile that never
-  // had the key, and it must not be what aborts the registration.
-  assert(retryRegs.length === 2, 'the refused delete is ignored and the first add stops the attempt');
+  // A query that fails cannot confirm the registration, so the old best-effort
+  // path runs: the stale-handler delete is ignored when it fails, and the first
+  // add stops the attempt.
+  assert(retryRegs.length === 3
+    && retryRegs[0].startsWith('query ')
+    && retryRegs[1].startsWith('delete ')
+    && retryRegs[2].startsWith('add '),
+    'an unconfirmed read falls back to delete plus the first add, got ' + JSON.stringify(retryRegs));
   assert(warnings.length === 1 && warnings[0].includes('registration failed') && warnings[0].includes('Access is denied'),
     'the host log names the refusal, got ' + JSON.stringify(warnings));
   const quiet = JSON.parse((await post(flaky[0].handler, { ...APPROVAL, tag: 'flaky-2' })).body);
-  assert(quiet.detail === 'activation-unavailable' && retryRegs.length === 2,
+  assert(quiet.detail === 'activation-unavailable' && retryRegs.length === 3,
     'a second toast inside the cooldown does not hammer reg.exe');
   regClock += 60000;
   regRefused = false;
