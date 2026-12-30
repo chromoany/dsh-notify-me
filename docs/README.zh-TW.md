@@ -670,7 +670,7 @@ npm pack --dry-run               # 預覽釋出包
 | [@aiyinduiwoxiao](https://github.com/aiyinduiwoxiao) | [#101](https://github.com/chromoany/dsh-notify-me/issues/101)：回報子代理執行期間主對話提前提醒，提供事件時間軸和修正建議（1.28.19） |
 | [@stvsl](https://github.com/stvsl) | [#102](https://github.com/chromoany/dsh-notify-me/issues/102)：提出為外掛宣告 DSH 外掛圖示，解決外掛管理器中顯示預設佔位圖的問題（1.28.20） |
 | [@a452149367-ops](https://github.com/a452149367-ops) | [#103](https://github.com/chromoany/dsh-notify-me/issues/103) / [#104](https://github.com/chromoany/dsh-notify-me/pull/104)：回報並修正已封存對話仍出現在「待處理」、角標與提醒中，點擊還會落到空白對話的問題（1.28.20） |
-| [@C-Joe1](https://github.com/C-Joe1) | [#105](https://github.com/chromoany/dsh-notify-me/pull/105)：提出並實作 Windows Toast 啟用資訊已註冊且一致時唯讀校驗、按需補寫，避免每次啟動後的首次通知都重寫登錄檔 |
+| [@C-Joe1](https://github.com/C-Joe1) | [#105](https://github.com/chromoany/dsh-notify-me/pull/105)：提出並實作 Windows Toast 啟用資訊已註冊且一致時唯讀校驗、按需補寫，避免每次啟動後的首次通知都重寫登錄檔（1.28.22） |
 
 </details>
 

@@ -670,7 +670,7 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 | [@aiyinduiwoxiao](https://github.com/aiyinduiwoxiao) | [#101](https://github.com/chromoany/dsh-notify-me/issues/101): Reported premature parent alerts while subagents were running, provided an event timeline and suggested a fix (1.28.19) |
 | [@stvsl](https://github.com/stvsl) | [#102](https://github.com/chromoany/dsh-notify-me/issues/102): Asked for a declared DSH plugin icon so the Plugin Manager stops falling back to the default placeholder (1.28.20) |
 | [@a452149367-ops](https://github.com/a452149367-ops) | [#103](https://github.com/chromoany/dsh-notify-me/issues/103) / [#104](https://github.com/chromoany/dsh-notify-me/pull/104): Reported and fixed archived conversations still appearing in Pending, the app badge and alerts, and opening them landing on a blank conversation (1.28.20) |
-| [@C-Joe1](https://github.com/C-Joe1) | [#105](https://github.com/chromoany/dsh-notify-me/pull/105): Proposed and implemented read-only verification and on-demand updates for Windows Toast activation registration, avoiding a registry rewrite on the first toast after every launch when it is already in place |
+| [@C-Joe1](https://github.com/C-Joe1) | [#105](https://github.com/chromoany/dsh-notify-me/pull/105): Proposed and implemented read-only verification and on-demand updates for Windows Toast activation registration, avoiding a registry rewrite on the first toast after every launch when it is already in place (1.28.22) |
 
 </details>
 

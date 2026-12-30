@@ -2,11 +2,11 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
-## [Unreleased]
+## [1.28.22] — 2026-12-30
 
 ### 修复
 
-- Windows 原生 Toast 的激活信息不再在每次 DSH 启动后的首次通知时无条件重写：先只读校验 AppUserModelId 的 DisplayName / 可选 IconUri / CustomActivator、CLSID 的 LocalServer32 和旧协议键；全部一致且旧协议键不存在时零 reg add / reg delete。首次安装只写缺失项，旧协议键仅在确认存在时清理一次，删除失败进入原有重试；值缺失或不一致时只补对应项。只读查询失败回退到完整注册，reg 输出按 Windows 控制台代码页解码以支持非 ASCII 路径。
+- Windows 原生 Toast 的激活信息不再在每次 DSH 启动后的首次通知时无条件重写：先只读校验 AppUserModelId 的 DisplayName / 可选 IconUri / CustomActivator、CLSID 的 LocalServer32 和旧协议键；全部一致且旧协议键不存在时零 reg add / reg delete。首次安装只写缺失项，旧协议键仅在确认存在时清理一次，删除失败进入原有重试；值缺失或不一致时只补对应项。只读查询失败回退到完整注册，reg 输出按 Windows 控制台代码页解码以支持非 ASCII 路径（[#105](https://github.com/chromoany/dsh-notify-me/pull/105)）。
 
 ### 测试
 
