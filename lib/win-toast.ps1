@@ -112,3 +112,6 @@ $toast = [Windows.UI.Notifications.ToastNotification]::new($doc)
 $toast.Group = "dsh-notify-me"
 if ($payload.tag) { $toast.Tag = $payload.tag }
 $notifier.Show($toast)
+
+# Keep the sender alive briefly while the Windows 10 shell processes the toast.
+Start-Sleep -Milliseconds 1000
