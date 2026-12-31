@@ -765,7 +765,7 @@ npm pack --dry-run               # посмотреть, что попадёт �
 | [@stvsl](https://github.com/stvsl) | [#102](https://github.com/chromoany/dsh-notify-me/issues/102): предложил объявить значок плагина DSH, чтобы менеджер плагинов больше не показывал стандартную заглушку (1.28.20) |
 | [@a452149367-ops](https://github.com/a452149367-ops) | [#103](https://github.com/chromoany/dsh-notify-me/issues/103) / [#104](https://github.com/chromoany/dsh-notify-me/pull/104): сообщил и исправил проблему, из-за которой архивные диалоги оставались на странице «Ожидают», в счётчике и уведомлениях, а при открытии попадали в пустой диалог (1.28.20) |
 | [@C-Joe1](https://github.com/C-Joe1) | [#105](https://github.com/chromoany/dsh-notify-me/pull/105): предложил и реализовал проверку только для чтения и дописывание по необходимости, когда регистрация активации Windows Toast уже есть и совпадает, — так первый тост после каждого запуска больше не перезаписывает реестр (1.28.22) |
-| [@yidasanqian](https://github.com/yidasanqian) | [#106](https://github.com/chromoany/dsh-notify-me/issues/106): Сообщил, что после чтения бокового чата счётчик в Dock и число ожидающих диалогов не уменьшаются, и нашёл причину. |
+| [@yidasanqian](https://github.com/yidasanqian) | [#106](https://github.com/chromoany/dsh-notify-me/issues/106): Сообщил, что после чтения бокового чата счётчик в Dock и число ожидающих диалогов не уменьшаются, и нашёл причину. (1.28.23) |
 
 </details>
 

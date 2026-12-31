@@ -673,7 +673,7 @@ npm pack --dry-run               # 预览发布包
 | [@stvsl](https://github.com/stvsl) | [#102](https://github.com/chromoany/dsh-notify-me/issues/102)：提出为插件声明 DSH 插件图标，解决插件管理器里显示默认占位图的问题（1.28.20） |
 | [@a452149367-ops](https://github.com/a452149367-ops) | [#103](https://github.com/chromoany/dsh-notify-me/issues/103) / [#104](https://github.com/chromoany/dsh-notify-me/pull/104)：报告并修复已归档会话仍出现在「待处理」、角标与提醒中，点击还会落到空白对话的问题（1.28.20） |
 | [@C-Joe1](https://github.com/C-Joe1) | [#105](https://github.com/chromoany/dsh-notify-me/pull/105)：提出并实现 Windows Toast 激活信息已注册且一致时只读校验、按需补写，避免每次启动后的首次通知都重写注册表（1.28.22） |
-| [@yidasanqian](https://github.com/yidasanqian) | [#106](https://github.com/chromoany/dsh-notify-me/issues/106)：报告并定位侧边对话读完后 Dock 角标和「待处理」数量不减的问题 |
+| [@yidasanqian](https://github.com/yidasanqian) | [#106](https://github.com/chromoany/dsh-notify-me/issues/106)：报告并定位侧边对话读完后 Dock 角标和「待处理」数量不减的问题（1.28.23） |
 
 </details>
 
