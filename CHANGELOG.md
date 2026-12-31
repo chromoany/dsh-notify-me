@@ -2,6 +2,12 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [Unreleased]
+
+### 修复
+
+- 侧边对话（`origin: 'side'`）在侧栏里读完后，宿主仍可能保留完成未读标记。插件不再据此增加角标和「待处理」数量、标记标签页标题或补发完成提醒。实际检测到回复结束时仍按设置提醒，审批、提问和方案确认照常计数，处理后即清除（[#106](https://github.com/chromoany/dsh-notify-me/issues/106)）。
+
 ## [1.28.22] — 2026-12-30
 
 ### 修复

@@ -389,6 +389,7 @@ YAML 的單引號裡模板原樣保留；頁面設定裡把「自定義 Webhook�
 - **待辦互動**：`uiSession` 的 `sessionStatus`（`≥ 0.1.6`，逐對話 `pendingInteraction`；`0.3.0` 起這張表改由 `dsh-client-ui-session-status` 提供，`0.4.0-alpha.1` 使用 `uiSession:sessionStatus`）或 `pendingInteractions`（`0.1.2 .. 0.1.5`）出現新 key = 模型在等你，容器裡帶上核准工具名 / 理由、提問文本；舊宿主回落到控制器快照的 `pending[]`；
 - **其它已列對話**摘要：`running` true→false（或舊宿主的 `completed` 邊沿）= 後台工作提醒。宿主的「完成未讀」級別標誌負責補漏與標題標記：`≥ 0.1.6` 用 `sessionStatus` 行的 `completionUnread`（後台對話完成即點亮、開啟該對話/再次開跑/對話消失即清零），舊宿主用列表行的 `completed` 提醒位（選中對話即清零）；頁面沒看見的完成邊沿（插件熱過載中途、快照合併跳變）由此補報一次，邊沿與級別標誌同來時按短時間窗合併，只響一聲。
 - **子代理對話**：列表行帶 `origin: 'subagent'`（並有 `parentId`）的**後台**對話預設靜音；你正開啟著的那個子代理對話不算靜音物件，它的提醒走目前對話的常規規則（頁面可見時預設只留標題標記、轉後台補發），切進來時積壓的等待同樣補上，切走後重新靜音。只有 `parentId`、沒有 `origin` 的分支（fork）對話屬於你自己的對話，始終照常提醒。
+- **側邊對話**（`origin: 'side'`）在側欄裡讀完後，DSH 仍可能標為未讀。外掛忽略這類完成未讀，角標和「待處理」只統計仍需你操作的側邊對話。外掛偵測到回覆結束時仍依設定提醒，重新載入後不會依舊標記補發。
 
 提醒核心仍然零第三方執行時依賴、完全自包含：通知文字按所選語言（跟隨介面 / 簡體中文 / 繁體中文 / English / Русский）即時解析。設定頁是**可選**的 React 呈現層——當 DSH web profile 提供 `slots` / `locale` / `react` 時才註冊進「設定 → 通知提醒」，缺任一能力時插件自動降級為純提醒（無設定頁），不影響功能。
 
@@ -596,6 +597,7 @@ npm pack --dry-run               # 預覽釋出包
 <a href="https://github.com/stvsl"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/stvsl.png" width="40" height="40" alt="@stvsl" title="stvsl"></a>
 <a href="https://github.com/a452149367-ops"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/a452149367-ops.png" width="40" height="40" alt="@a452149367-ops" title="a452149367-ops"></a>
 <a href="https://github.com/C-Joe1"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/C-Joe1.png" width="40" height="40" alt="@C-Joe1" title="C-Joe1"></a>
+<a href="https://github.com/yidasanqian"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/yidasanqian.png" width="40" height="40" alt="@yidasanqian" title="yidasanqian"></a>
 
 <details>
 <summary>展開</summary>
@@ -671,6 +673,7 @@ npm pack --dry-run               # 預覽釋出包
 | [@stvsl](https://github.com/stvsl) | [#102](https://github.com/chromoany/dsh-notify-me/issues/102)：提出為外掛宣告 DSH 外掛圖示，解決外掛管理器中顯示預設佔位圖的問題（1.28.20） |
 | [@a452149367-ops](https://github.com/a452149367-ops) | [#103](https://github.com/chromoany/dsh-notify-me/issues/103) / [#104](https://github.com/chromoany/dsh-notify-me/pull/104)：回報並修正已封存對話仍出現在「待處理」、角標與提醒中，點擊還會落到空白對話的問題（1.28.20） |
 | [@C-Joe1](https://github.com/C-Joe1) | [#105](https://github.com/chromoany/dsh-notify-me/pull/105)：提出並實作 Windows Toast 啟用資訊已註冊且一致時唯讀校驗、按需補寫，避免每次啟動後的首次通知都重寫登錄檔（1.28.22） |
+| [@yidasanqian](https://github.com/yidasanqian) | [#106](https://github.com/chromoany/dsh-notify-me/issues/106)：回報並找出側邊對話讀完後 Dock 角標和「待處理」數量不減的原因 |
 
 </details>
 

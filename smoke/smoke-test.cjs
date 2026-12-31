@@ -5728,11 +5728,12 @@ function pendingPanelUi() {
     },
   };
   host.setList({
-    ids: ['s-pending', 's-plan', 's-approve', 's-unread', 's-muted', 's-quiet', 's-archived'],
+    ids: ['s-pending', 's-plan', 's-approve', 's-unread', 's-muted', 's-quiet', 's-archived', 's-side'],
     byId: {
       's-pending': { displayTitle: '排查构建', retainedBy: { mainView: 1 } },
       's-plan': { displayTitle: '确认方案', retainedBy: {} },
-      's-approve': { displayTitle: '批准变更', retainedBy: {} },
+      's-approve': { displayTitle: '批准变更', origin: 'side', retainedBy: {} },
+      's-side': { displayTitle: '侧边回复', origin: 'side', retainedBy: {} },
       's-unread': { displayTitle: '整理发布说明', retainedBy: {} },
       's-muted': { displayTitle: '已静音对话', retainedBy: {} },
       's-quiet': { displayTitle: '安静对话', retainedBy: {} },
@@ -5747,7 +5748,8 @@ function pendingPanelUi() {
     ['s-quiet', statusRow(null, {})],
     ['s-muted', statusRow(approval('a:muted'))],
     ['s-archived', statusRow(approval('a:archived'), { completionUnread: true })],
-    ['s-approve', statusRow(approval('a:approve'))],
+    ['s-side', statusRow(null, { completionUnread: true })],
+    ['s-approve', statusRow(approval('a:approve'), { completionUnread: true })],
     ['s-plan', statusRow(planReview('p:plan'))],
     ['s-pending', statusRow(question('q:pending'))],
   ]));
@@ -5802,14 +5804,69 @@ function pendingPanelUi() {
   items[1].props.onClick({ preventDefault() {} });
   assert(host.opened.indexOf('s-plan') !== -1, 'clicking a row opens that conversation');
 
-  // Empty state after the last wait settles.
-  host.setStatus(new Map([['s-pending', statusRow(null, {})]]));
+  // A sidechat's unread bit survives answering the last wait (#106).
+  host.setStatus(new Map([['s-approve', statusRow(null, { completionUnread: true })]]));
   host.notifyStatus();
   const empty = renderPanel();
   assert(collectText(empty).join(' ').indexOf(zh.pendingEmpty) !== -1, 'the empty state is shown when nothing waits');
   assert(host.opened.length === 2, 'opening rows is the only navigation the panel performs');
   sb.cleanup();
   console.log('pending panel OK: waiting rows sorted and labelled, workspace shown, rows open sessions, empty state works');
+}
+
+function sidechatUnread() {
+  const painted = [];
+  const b = bootBundle({
+    extend(sandbox) {
+      sandbox.navigator = { setAppBadge(n) { painted.push(n); } };
+    },
+  });
+  const host = buildHost({ withSplitStatus: true, statusServiceName: 'uiSession:sessionStatus' });
+  const unread = (pending) => statusRow(pending, { running: false, completionUnread: true });
+  const setList = (running) => {
+    host.setList({
+      ids: ['s1', 'side', 'fork'], phase: 'ready',
+      byId: {
+        s1: { retainedBy: { mainView: 1 } },
+        side: { displayTitle: '侧边回复', parentId: 's1', origin: 'side', running },
+        fork: { displayTitle: '普通分支', parentId: 's1' },
+      },
+    });
+    host.notifyList();
+  };
+  b.doc.hidden = true;
+  b.doc.visibilityState = 'hidden';
+  // Host reading state can arrive before the list identifies the sidechat.
+  host.setList({ ids: [], byId: {}, phase: 'pending' });
+  host.setStatus(new Map([['side', unread()], ['fork', unread()]]));
+  b.mod.apply(host.ctx);
+  assert(!b.events.length && painted.at(-1) === 0, 'wait for origin before replaying unread completions');
+  setList(false);
+  assert(b.events.length === 1 && b.events[0].body === '普通分支' && painted.at(-1) === 1,
+    'only the ordinary fork replays and counts when the list arrives');
+  assert(b.win.__dshNotifyMe.debug().doneUnreadMarked.join() === 'fork', 'only the fork marks the title');
+  b.events.length = 0;
+  host.setStatus(new Map([['side', unread()]]));
+  host.notifyStatus();
+  assert(painted.at(-1) === 0 && !b.getTitle().includes('✅'), 'side unread alone leaves no badge or marker');
+
+  setList(true);
+  setList(false);
+  assert(b.events.length === 1 && b.events[0].kind === 'done' && b.events[0].body === '侧边回复',
+    'a live running-to-idle sidechat still announces its reply once');
+  b.win.__dshNotifyMe.setConfig({ ignoreSubagent: false });
+  for (const make of [approval, question, planReview]) {
+    b.events.length = 0;
+    host.setStatus(new Map([['side', unread(make('side:' + make.name, { sessionId: 'side' }))]]));
+    host.notifyStatus();
+    assert(b.events.length === 1 && b.events[0].kind === 'attention' && painted.at(-1) === 1,
+      make.name + ' in a sidechat alerts and counts once');
+    host.setStatus(new Map([['side', unread()]]));
+    host.notifyStatus();
+    assert(b.events.length === 1 && painted.at(-1) === 0 && !b.getTitle().includes('✅'),
+      'answering ' + make.name + ' clears the count despite stale unread');
+  }
+  for (const cleanup of [...host.cleanups]) cleanup();
 }
 
 function archivedSessionsExcluded() {
@@ -6681,6 +6738,7 @@ async function doneReplySnippetRoute() {
   await goalRoundsSilent();
   await subagentParentRounds();
   pendingPanelUi();
+  sidechatUnread();
   archivedSessionsExcluded();
   await quickActionsHost();
   await desktopRaiseChannel();
