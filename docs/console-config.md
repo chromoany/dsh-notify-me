@@ -18,6 +18,7 @@ window.__dshNotifyMe.setConfig({
   keepOnReturn: false,        // false = 回到页面时收起残留通知；true = 保留，留到你点掉或点「关闭」
   ignoreSubagent: true,       // true = 后台子代理（subagent）会话不提醒（当前打开的照常）
   mutedSessions: [],          // 按对话静音的会话 id 列表（侧边栏铃铛或右键菜单写入，重载后仍在）
+  mutedWorkspaces: [],        // 静音的工作区 ID 列表，独立于单个会话的静音设置
   muteRowButton: true,        // true = 悬停会话行时显示静音铃铛；false = 只用右键菜单（已静音的会话行仍保留铃铛）
   sound: true,                // 提示音开关（含「系统通知音」模式）
   soundDone: "synth",         // 「完成」音效来源：'synth' 内置 | 'custom' 自定义文件 | 'system' 系统通知音

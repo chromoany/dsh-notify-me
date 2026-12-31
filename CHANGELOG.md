@@ -2,6 +2,16 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [Unreleased]
+
+### 新增
+
+- 在「通知提醒 → 会话静音 → 工作区静音」中可按工作区关闭提醒。已有、新建和移入的会话都不再提醒，也不计入角标和「待处理」。解除工作区静音后，单独静音的会话仍保持静音（[#107](https://github.com/chromoany/dsh-notify-me/issues/107)）。
+
+### 修复
+
+- 排除 Mnemon 后台静默审阅会话，即使只剩读状态记录，也不会计入角标和「待处理」、标记标题或触发完成提醒。主动打开的会话仍按原规则处理（[#108](https://github.com/chromoany/dsh-notify-me/issues/108)）。
+
 ## [1.28.23] — 2026-12-31
 
 ### 修复

@@ -18,6 +18,7 @@ window.__dshNotifyMe.setConfig({
   keepOnReturn: false,        // false = withdraw the leftovers when you come back; true = keep them until you dismiss or click Close
   ignoreSubagent: true,       // true = no alerts for background subagent sessions (the open one still alerts)
   mutedSessions: [],          // session ids muted per conversation (written by the sidebar bell or the right-click menu, survives reloads)
+  mutedWorkspaces: [],        // ID рабочих пространств без уведомлений независимо от настроек отдельных сессий
   muteRowButton: true,        // true = show the mute bell in the row hover strip; false = right-click menu only (a muted row keeps its bell)
   sound: true,                // sound switch (also governs the "system notification sound" mode)
   soundDone: "synth",         // "reply finished" sound source: 'synth' built-in | 'custom' picked file | 'system' OS notification sound

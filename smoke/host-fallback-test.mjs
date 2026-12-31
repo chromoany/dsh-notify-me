@@ -49,7 +49,7 @@ function captureFetch(responder) {
 }
 
 /** Boot the plugin over a hand-written ctx and return the handles to drive it. */
-function bootHost(config) {
+function bootHost(config, workspaceRegistry) {
   const routes = [];
   const handlers = { 'session/event': [], 'session/disposed': [] };
   const warnings = [];
@@ -58,6 +58,7 @@ function bootHost(config) {
     return () => { if (typeof off === 'function') off(); };
   };
   const ctx = {
+    get(name) { return name === "workspaceRegistry" ? workspaceRegistry : undefined; },
     logger: { info() {}, warn(message) { warnings.push(String(message)); } },
     on(type, fn) { (handlers[type] = handlers[type] || []).push(fn); return () => {}; },
     effect,
@@ -563,6 +564,35 @@ try {
     await waitFor(() => calls.length === 2, 'an unmuted turn alert');
     assert(JSON.parse(calls[calls.length - 1].body).body === 'atlas',
       'the resumed alert is the usual session name, got ' + calls[calls.length - 1].body);
+    globalThis.fetch = realFetch;
+  }
+
+  // Workspace membership can change after the page hands off the lease.
+  {
+    const calls = captureFetch();
+    let workspace = 'w';
+    const hostHalf = bootHost(baseConfig(), {
+      resolveBySession(id) {
+        if (id === 'unknown') throw Error('unavailable');
+        return { id: id === 'sess-alpha' ? workspace : 'other' };
+      },
+    });
+    const end = { type: 'turn/end', data: { reason: { kind: 'completed' } } };
+    await hostHalf.beat(JSON.stringify({ alive: true, mutedWorkspaces: [' w ', null, 'w'] }));
+    await hostHalf.beat(JSON.stringify({ alive: false }));
+    hostHalf.emit(ALPHA, end);
+    hostHalf.emit(ALPHA, { type: 'approval/asked', data: { id: 'ap-w' } });
+    hostHalf.emit(session('mnemon-review-v1-0aa6247a-0c7d-4ddf-b4a2-aa656b3fc409'), end);
+    await sleep(60);
+    assert(!calls.length, 'workspace and Mnemon mutes hold after page release');
+    workspace = 'other';
+    hostHalf.emit(ALPHA, end);
+    hostHalf.emit(session('unknown'), end);
+    await waitFor(() => calls.length === 2, 'moved and unresolvable sessions resume');
+    workspace = 'w';
+    await hostHalf.beat(JSON.stringify({ alive: false, mutedWorkspaces: [] }));
+    hostHalf.emit(ALPHA, { type: 'approval/asked', data: { id: 'ap-w' } });
+    await waitFor(() => calls.length === 3, 'workspace unmute frees skipped approvals');
     globalThis.fetch = realFetch;
   }
 

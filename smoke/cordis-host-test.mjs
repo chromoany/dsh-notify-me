@@ -305,6 +305,8 @@ async function main() {
         if (mode === 'guarded') uiService = new FakeUiSessionGuarded(ctx);
         if (mode === 'nested') {
           uiService = new FakeUiSessionNested(ctx, statusServiceName);
+          const snapshot = { phase: 'ready', items: [{ workspaceId: 'w', sessionIds: ['s2'] }] };
+          ctx.provide('workspaces', { list: { getSnapshot: () => snapshot, subscribe: () => () => {} } });
           ctx.provide('uiWorkspace', { openSession: (id) => { controller.opened.push(id); } });
         }
       },
@@ -643,6 +645,10 @@ async function main() {
     assert(doneAfterRetry.length === 1,
       'the 1.5 s bind retry must not re-announce the nested-status completion (got ' + doneAfterRetry.length + ')');
     console.log('nested-status completion survives the bind retry without a duplicate OK');
+    h.win.__dshNotifyMe.setConfig({ mutedWorkspaces: ['w'] });
+    assert(!h.getTitle().includes('✅'), 'the optional workspaces service resolves through cordis');
+    h.win.__dshNotifyMe.resetConfig();
+    assert(h.getTitle().includes('✅'), 'reset releases a workspace mute without waiting for another status event');
   }
 
   // ── 0.2.x host whose nested sessionStatus read is refused (#68) ─────

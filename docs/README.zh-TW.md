@@ -165,6 +165,14 @@ dsh-notify-me 把「監督」和「守在螢幕前」解耦：只在真的出現
 
 </details>
 
+### 靜音整個工作區
+
+開啟「設定 → 通知提醒 → 對話靜音」，展開「工作區靜音」，開啟目標工作區旁的開關。工作區內現有、新建和移入的對話都會靜音，包括目前開啟的對話。這些對話不發通知、提示音或外部推播，也不顯示標題標記、角標和「待處理」項目。
+
+設定依工作區 ID 儲存，改名後仍有效。移出工作區或關閉開關後，對話恢復原來的設定，個別靜音的對話仍保持靜音。關閉頁面後的備援推播需要宿主能查詢對話所屬的工作區。
+
+Mnemon 靜默閒時審閱的背景對話（`mnemon-review-v1-<UUID v4>`）自動靜音，即使只剩未讀記錄也不計數。主動開啟後，頁面依一般對話規則處理。
+
 ### 靜音某些對話
 
 適合「後台跑著週期任務、但這次不用管它」的對話：只關掉那一行的提醒，別的照舊。
@@ -288,7 +296,7 @@ profile 覆蓋範例（`~/.dsh/profiles/<profile>/cordis.patch.yml`）。**`conf
 
 **憑證檔案**：宿主使用者可讀的 0600 JSON，內容是 `{"user": "...", "password": "..."}`（按 HTTP Basic 發）或 `{"authorization": "Bearer ..."}`（原樣發；裸 token 會自動補上 `Bearer `）。它不能寫進 patch 層——那一層世界可讀、還會進 profile 目錄。不填這個鍵時請求不帶認證頭：很多 webhook 端點本來就不要認證，把「沒配憑證」當成錯誤會讓每個提醒都失敗；只有「配了路徑卻讀不出來」才算憑證不可用。閘道回 401 / 403 時宿主丟掉快取的憑證、重讀檔案、只重試一次，所以輪換密碼不需要重啟宿主。
 
-**去重靠一條頁面線上租約**：頁面載入後 `GET /__dsh-notify-me/host-bridge` 探測一次（之後每 60 秒復探，頁面隱藏時不探、回到可見補探一次），只有回包 `hostFallback.enabled === true` 才開始心跳——body 是 `{alive, language, muted, external, donePolicy}`（`muted` 是被靜音對話的 id 列表，`external` 是 `{enabled, attention, done}` 三個轉發開關，`donePolicy` 是「回覆完成」策略），間隔取 `leaseMs/3`、夾在 5–20 秒；改靜音列表、回覆完成策略或任一轉發開關時不等間隔，立刻補一次心跳；`pagehide` 時發一條 `{alive:false, language, external, donePolicy}`（帶 `keepalive`）立刻釋放。宿主側租約新鮮就不補推（頁面自己在推），租約過期或收到 `alive:false` 才接手，最多等 `pageLeaseMs` 這麼久。心跳帶語言、靜音列表、轉發開關與「回覆完成」策略：這些都是使用者親手寫進設定的確定狀態，宿主照它們執行就是頁面自己的意思——靜音列表決定哪些對話閉嘴，`external.enabled: false`（設定頁「轉發外部通知」關掉）則連宿主兜底一起停，否則關掉總開關、再關掉分頁，宿主照樣把剛被關掉的那條外部通知推出去；`attention` / `done` 分別管「需要你」「回覆完成」兩類。`donePolicy: 'never'` 時宿主兜底的 `turn/end` 也不推，審批照常；缺欄位或未知值保留上一次答案。仍然不帶的是頁面的可見性與閒置判定：那是宿主看不見的啟發式，只照做一半會得到誰也算不清的規則。語言帶過來是為了英文頁面不收中文宿主提醒，`language: 'auto'` 時生效。`external` 只有三個欄位全是布林才被採納，缺欄位或型別不對保留上一次答案；頁面從沒報過（宿主剛起、頁面還沒開）時兜底照舊按 `hostFallback.enabled` 推。列表在心跳裡按位元組截斷（預算 8 KiB、最多 200 條）：被截掉的對話仍在本頁靜音，只是不由兜底接管。`pageLeaseMs: 0` 關掉協調，宿主永遠推——頁面開著時會收到兩份，只在除錯時用。
+**去重靠一條頁面線上租約**：頁面載入後 `GET /__dsh-notify-me/host-bridge` 探測一次（之後每 60 秒復探，頁面隱藏時不探、回到可見補探一次），只有回包 `hostFallback.enabled === true` 才開始心跳——body 是 `{alive, language, muted, mutedWorkspaces, external, donePolicy}`（`muted` 是被靜音對話的 id 列表，`mutedWorkspaces` 是靜音工作區的 ID 列表，`external` 是 `{enabled, attention, done}` 三個轉發開關，`donePolicy` 是「回覆完成」策略），間隔取 `leaseMs/3`、夾在 5–20 秒；改靜音列表、回覆完成策略或任一轉發開關時不等間隔，立刻補一次心跳；`pagehide` 時發一條 `{alive:false, language, external, donePolicy}`（帶 `keepalive`）立刻釋放。宿主側租約新鮮就不補推（頁面自己在推），租約過期或收到 `alive:false` 才接手，最多等 `pageLeaseMs` 這麼久。心跳帶語言、靜音列表、轉發開關與「回覆完成」策略：這些都是使用者親手寫進設定的確定狀態，宿主照它們執行就是頁面自己的意思——靜音列表決定哪些對話閉嘴，`external.enabled: false`（設定頁「轉發外部通知」關掉）則連宿主兜底一起停，否則關掉總開關、再關掉分頁，宿主照樣把剛被關掉的那條外部通知推出去；`attention` / `done` 分別管「需要你」「回覆完成」兩類。`donePolicy: 'never'` 時宿主兜底的 `turn/end` 也不推，審批照常；缺欄位或未知值保留上一次答案。仍然不帶的是頁面的可見性與閒置判定：那是宿主看不見的啟發式，只照做一半會得到誰也算不清的規則。語言帶過來是為了英文頁面不收中文宿主提醒，`language: 'auto'` 時生效。`external` 只有三個欄位全是布林才被採納，缺欄位或型別不對保留上一次答案；頁面從沒報過（宿主剛起、頁面還沒開）時兜底照舊按 `hostFallback.enabled` 推。列表在心跳裡按位元組截斷（對話 8 KiB、工作區 7936 位元組，各最多 200 條）：被截掉的對話仍在本頁靜音，只是不由兜底接管。`pageLeaseMs: 0` 關掉協調，宿主永遠推——頁面開著時會收到兩份，只在除錯時用。
 
 **兩個路由的契約**：頁面探測的那條 `GET /__dsh-notify-me/host-bridge` 回 `{ok, version, features, hostFallback:{enabled, leaseMs}, relay:{enabled, path, upstreamHost, upstreamPath}, language, page:{alive, ageMs}}`（`upstreamHost` / `upstreamPath` 是宿主替你轉發時的閘道主機名與路徑，只在中繼啟用時給出，憑證永不下發）；它始終註冊：`hostFallback.enabled` 與 `relay.enabled` 都為假時，`GET` / `HEAD` 只回無正文的 `204`（`POST` 回 `404`——沒有租約可續），頁面按「未啟用」處理而不是當故障；任一為真時才回上面的狀態體。無橋探測不過閘門：它沒有狀態、版本或中繼路徑可保護，而隧道/反代下的預設安裝若被閘門判 `403`，頁面會把它當成需要維運去修的故障。心跳 `POST` 要求意圖頭 `x-dsh-notify-me-page: bridge`（缺了回 `403`），壞 JSON 回 `400`，body 超 16 KiB 回 `413`，成功回 `200 {ok, leaseUntil}`。
 
@@ -598,6 +606,8 @@ npm pack --dry-run               # 預覽釋出包
 <a href="https://github.com/a452149367-ops"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/a452149367-ops.png" width="40" height="40" alt="@a452149367-ops" title="a452149367-ops"></a>
 <a href="https://github.com/C-Joe1"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/C-Joe1.png" width="40" height="40" alt="@C-Joe1" title="C-Joe1"></a>
 <a href="https://github.com/yidasanqian"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/yidasanqian.png" width="40" height="40" alt="@yidasanqian" title="yidasanqian"></a>
+<a href="https://github.com/Lizi-git-hub"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/Lizi-git-hub.png" width="40" height="40" alt="@Lizi-git-hub" title="Lizi-git-hub"></a>
+<a href="https://github.com/YiHui-Liu"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/YiHui-Liu.png" width="40" height="40" alt="@YiHui-Liu" title="YiHui-Liu"></a>
 
 <details>
 <summary>展開</summary>
@@ -674,6 +684,8 @@ npm pack --dry-run               # 預覽釋出包
 | [@a452149367-ops](https://github.com/a452149367-ops) | [#103](https://github.com/chromoany/dsh-notify-me/issues/103) / [#104](https://github.com/chromoany/dsh-notify-me/pull/104)：回報並修正已封存對話仍出現在「待處理」、角標與提醒中，點擊還會落到空白對話的問題（1.28.20） |
 | [@C-Joe1](https://github.com/C-Joe1) | [#105](https://github.com/chromoany/dsh-notify-me/pull/105)：提出並實作 Windows Toast 啟用資訊已註冊且一致時唯讀校驗、按需補寫，避免每次啟動後的首次通知都重寫登錄檔（1.28.22） |
 | [@yidasanqian](https://github.com/yidasanqian) | [#106](https://github.com/chromoany/dsh-notify-me/issues/106)：回報並找出側邊對話讀完後 Dock 角標和「待處理」數量不減的原因（1.28.23） |
+| [@Lizi-git-hub](https://github.com/Lizi-git-hub) | [#107](https://github.com/chromoany/dsh-notify-me/issues/107)：建議新增工作區靜音選項 |
+| [@YiHui-Liu](https://github.com/YiHui-Liu) | [#108](https://github.com/chromoany/dsh-notify-me/issues/108)：回報並找出 Mnemon 靜默審閱造成角標和「待處理」誤計數的原因 |
 
 </details>
 

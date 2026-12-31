@@ -4198,8 +4198,8 @@ async function hostBridgeLease() {
   // it too, or closing the tab would deliver the alert the user just switched
   // off. The muted-session list and the reply-finished policy ride along for
   // the same reason.
-  assert(Object.keys(hb0).sort().join(',') === 'alive,donePolicy,external,language,muted',
-    'the beat body is exactly {alive, donePolicy, external, language, muted}, got ' + Object.keys(hb0).sort().join(','));
+  assert(Object.keys(hb0).sort().join(',') === 'alive,donePolicy,external,language,muted,mutedWorkspaces',
+    'the beat body is exactly {alive, donePolicy, external, language, muted, mutedWorkspaces}, got ' + Object.keys(hb0).sort().join(','));
   assert(hb0.donePolicy === 'background', 'the beat reports the default reply-finished policy, got ' + hb0.donePolicy);
   assert(JSON.stringify(hb0.external) === JSON.stringify({ enabled: false, attention: true, done: true }),
     'the beat reports the default forward switches (master off, both kinds on), got ' + JSON.stringify(hb0.external));
@@ -4238,8 +4238,8 @@ async function hostBridgeLease() {
   assert(aliveBeats(yes.calls).length === 4, 'the beat keeps its pace after the first, got ' + aliveBeats(yes.calls).length);
   assert(hb1.language === 'en', 'a pinned language reaches the host on the next beat, got ' + hb1.language);
   // Flipping every external-forward setting must not add or remove a field.
-  assert(Object.keys(hb1).sort().join(',') === 'alive,donePolicy,external,language,muted',
-    'the beat body stays {alive, donePolicy, external, language, muted} after the forward toggles change, got ' + Object.keys(hb1).sort().join(','));
+  assert(Object.keys(hb1).sort().join(',') === 'alive,donePolicy,external,language,muted,mutedWorkspaces',
+    'the beat body stays {alive, donePolicy, external, language, muted, mutedWorkspaces} after the forward toggles change, got ' + Object.keys(hb1).sort().join(','));
 
   // 2b) muting a session reaches the host on the next beat without waiting for
   //     the interval: the host filters its alerts on the last list it heard, so a
@@ -4271,9 +4271,13 @@ async function hostBridgeLease() {
   //     just not covered by the host-side fallback.
   const fat = [];
   for (let i = 0; i < 200; i += 1) fat.push(String(i).padStart(3, '0') + '-x'.repeat(97));
-  yes.api.setConfig({ mutedSessions: fat });
+  yes.api.setConfig({ mutedWorkspaces: ['w'] });
+  await flush();
+  assert(JSON.parse(aliveBeats(yes.calls).at(-1).body).mutedWorkspaces.join() === 'w', 'workspace mute beats immediately');
+  yes.api.setConfig({ mutedSessions: fat, mutedWorkspaces: fat });
   await flush();
   const hbFat = JSON.parse(aliveBeats(yes.calls)[aliveBeats(yes.calls).length - 1].body);
+  assert(hbFat.mutedWorkspaces.length > 0 && hbFat.mutedWorkspaces.length < fat.length, 'workspace list is bounded too');
   assert(hbFat.muted.length > 0 && hbFat.muted.length < fat.length,
     'an oversized mute list is trimmed on the wire, got ' + hbFat.muted.length);
   assert(JSON.stringify(hbFat.muted) === JSON.stringify(fat.slice(0, hbFat.muted.length)),
@@ -4484,7 +4488,7 @@ async function hostBridgeLease() {
   for (const c of [...relayOnly.host.cleanups]) c();
   for (const c of [...denied.host.cleanups]) c();
   for (const c of [...deniedBare.host.cleanups]) c();
-  console.log('host bridge lease OK: probe-gated heartbeat, leaseMs/3 pace, {alive,donePolicy,external,language,muted} body, keepalive release, hidden-page deferral, 404/501/204 = unavailable vs 5xx/403/non-JSON = error with a named reason, relay survives a disabled fallback, bfcache restore re-probes');
+  console.log('host bridge lease OK: probe-gated heartbeat, leaseMs/3 pace, {alive,donePolicy,external,language,muted,mutedWorkspaces} body, keepalive release, hidden-page deferral, 404/501/204 = unavailable vs 5xx/403/non-JSON = error with a named reason, relay survives a disabled fallback, bfcache restore re-probes');
 }
 
 // ── 设置页：宿主侧兜底 / 同源中继状态行 ─────────────────────────────
@@ -5518,6 +5522,16 @@ async function mutedSessionsHonoured() {
   assert(events.length === 0, 'a muted session raises no alert, got ' + JSON.stringify(events.map((e) => e.kind)));
   assert(calls.length === 0, 'a muted session is not forwarded either, got ' + calls.length);
 
+  // A workspace switch must also cover legacy controller rows and forwarding.
+  const workspace = { items: [{ workspaceId: 'legacy', sessionIds: ['bg'] }] };
+  host.ctx.uiWorkspace = { workspaces: { list: { getSnapshot: () => workspace } } };
+  win.__dshNotifyMe.setConfig({ mutedSessions: [], mutedWorkspaces: ['legacy'] });
+  assert(calls.length === 1 && calls[0].url === '/__dsh-notify-me/host-bridge', 'only the settings heartbeat went out');
+  calls.length = 0;
+  await finish('bg');
+  assert(!events.length && !calls.length, 'workspace mute stops legacy local and external delivery');
+  win.__dshNotifyMe.setConfig({ mutedSessions: ['bg'], mutedWorkspaces: [] });
+
   // 3) muting one row must not touch its neighbours.
   events.length = 0;
   await finish('bg2');
@@ -5699,6 +5713,42 @@ function mutedSessionsUi() {
 }
 
 // ── issue #93: the sidebar "Pending" page lists every waiting conversation ──
+const REVIEW_ID = 'mnemon-review-v1-0aa6247a-0c7d-4ddf-b4a2-aa656b3fc409';
+
+function mnemonReviews() {
+  const painted = [];
+  const b = bootBundle({ extend(sandbox) {
+    sandbox.navigator = { setAppBadge(n) { painted.push(n); } };
+    sandbox.localStorage.setItem('dshNotifyMe.config', JSON.stringify({ ignoreSubagent: false }));
+  } });
+  b.doc.hidden = true;
+  b.doc.visibilityState = 'hidden';
+  const host = buildHost({ withSessionStatus: true });
+  const unread = statusRow(null, { completionUnread: true });
+  host.setList({ ids: [], byId: {}, phase: 'ready' });
+  host.setStatus(new Map([[REVIEW_ID, unread]]));
+  b.mod.apply(host.ctx);
+  assert(!b.events.length && painted.at(-1) === 0 && !b.getTitle().includes('✅'),
+    'a Mnemon read record alone must not replay, mark the title or count');
+  for (const running of [true, false]) {
+    host.setList({ ids: [REVIEW_ID], byId: { [REVIEW_ID]: { running } }, phase: 'ready' });
+    host.notifyList();
+  }
+  assert(!b.events.length, 'a standalone review without origin also suppresses live completion');
+  const near = REVIEW_ID + '-copy';
+  host.setStatus(new Map([[near, unread], ['ordinary', unread], [REVIEW_ID, unread]]));
+  host.notifyStatus();
+  assert(painted.at(-1) === 2 && b.events.length === 2, 'keep unrelated read records and similar IDs');
+  b.events.length = 0;
+  host.setStatus(new Map([[REVIEW_ID, statusRow(approval('review:wait'))]]));
+  host.notifyStatus();
+  assert(!b.events.length && painted.at(-1) === 0, 'a background review stays silent');
+  host.setList({ current: REVIEW_ID, ids: [REVIEW_ID], byId: { [REVIEW_ID]: {} }, phase: 'ready' });
+  host.notifyList();
+  assert(b.events.length === 1 && b.events[0].kind === 'attention', 'opening a review restores its pending request');
+  for (const cleanup of [...host.cleanups]) cleanup();
+}
+
 function pendingPanelUi() {
   console.log('\n— pending panel: waiting conversations listed, clickable, muted ones hidden —');
   const sb = settingsBoot({ sound: false, language: 'zh', mutedSessions: ['s-muted'] });
@@ -5748,6 +5798,7 @@ function pendingPanelUi() {
     ['s-quiet', statusRow(null, {})],
     ['s-muted', statusRow(approval('a:muted'))],
     ['s-archived', statusRow(approval('a:archived'), { completionUnread: true })],
+    [REVIEW_ID, statusRow(null, { completionUnread: true })],
     ['s-side', statusRow(null, { completionUnread: true })],
     ['s-approve', statusRow(approval('a:approve'), { completionUnread: true })],
     ['s-plan', statusRow(planReview('p:plan'))],
@@ -5803,6 +5854,12 @@ function pendingPanelUi() {
   assert(host.opened.indexOf('s-approve') !== -1, 'opening the next row navigates through uiWorkspace.openSession');
   items[1].props.onClick({ preventDefault() {} });
   assert(host.opened.indexOf('s-plan') !== -1, 'clicking a row opens that conversation');
+
+  sb.apiNow().setConfig({ mutedWorkspaces: ['w1'] });
+  items.length = 0;
+  walk(renderPanel());
+  assert(items.map((n) => n.props['data-dnm-pending-session']).join() === 's-approve,s-unread',
+    'pending excludes every session in a muted workspace');
 
   // A sidechat's unread bit survives answering the last wait (#106).
   host.setStatus(new Map([['s-approve', statusRow(null, { completionUnread: true })]]));
@@ -5867,6 +5924,77 @@ function sidechatUnread() {
       'answering ' + make.name + ' clears the count despite stale unread');
   }
   for (const cleanup of [...host.cleanups]) cleanup();
+}
+
+function workspaceMute() {
+  const painted = [];
+  const b = bootBundle({ extend(sandbox) {
+    sandbox.navigator = { setAppBadge(n) { painted.push(n); } };
+    sandbox.localStorage.setItem('dshNotifyMe.config', JSON.stringify({ mutedWorkspaces: [' w ', 'w', null, 2] }));
+  } });
+  const host = buildHost({ withSessionStatus: true, withWorkspace: true });
+  let snap = { phase: 'pending', items: [] };
+  let notify;
+  host.ctx.workspaces = { list: { getSnapshot: () => snap, subscribe(fn) { notify = fn; return () => {}; } } };
+  const update = (ids) => {
+    snap = { phase: 'ready', items: [
+      { workspaceId: 'w', title: 'Same', sessionIds: ids },
+      { workspaceId: 'other', title: 'Same', sessionIds: ['outside'] },
+    ] };
+    notify();
+  };
+  b.doc.hidden = true;
+  b.doc.visibilityState = 'hidden';
+  const unread = statusRow(null, { completionUnread: true });
+  host.setStatus(new Map([['a', unread], ['outside', unread]]));
+  host.setList({ ids: [], byId: {}, phase: 'ready' });
+  b.mod.apply(host.ctx);
+  const api = b.win.__dshNotifyMe;
+  assert(!b.events.length && painted.at(-1) === 0, 'wait for initial workspace membership with saved mutes');
+  update(['a']);
+  assert(api.config.mutedWorkspaces.join() === 'w' && b.events.length === 1 && painted.at(-1) === 1,
+    'only the unmuted workspace replays, even with duplicate titles');
+  b.events.length = 0;
+  update(['a', 'new']);
+  for (const running of [true, false]) {
+    host.setList({ ids: ['new'], byId: { new: { running } }, phase: 'ready' });
+    host.notifyList();
+  }
+  host.setStatus(new Map([['new', statusRow(approval('a:new'))], ['a', unread]]));
+  host.notifyStatus();
+  assert(!b.events.length && painted.at(-1) === 0 && !b.getTitle().includes('✅'),
+    'new members inherit mute for edges, approvals, and unread');
+  update(['a']);
+  assert(painted.at(-1) === 1 && b.events.at(-1).kind === 'attention', 'a moved session resumes immediately');
+  api.setConfig({ mutedSessions: ['a'], mutedWorkspaces: [] });
+  assert(painted.at(-1) === 1, 'workspace unmute preserves individual mutes');
+  api.setConfig({ mutedSessions: [] });
+  assert(painted.at(-1) === 2, 'unmuted items count again');
+  update(['a', 'new']);
+  api.setConfig({ mutedWorkspaces: ['w'] });
+  assert(painted.at(-1) === 0 && !b.getTitle().includes('需要你') && !b.getTitle().includes('✅'),
+    'workspace mute clears existing markers and badge immediately');
+  for (const cleanup of [...host.cleanups]) cleanup();
+
+  const sb = settingsBoot({ mutedSessions: ['a'] });
+  sb.host.ctx.uiWorkspace.workspaces = { list: { getSnapshot: () => snap } };
+  sb.renderNow();
+  const zh = sb.dictNow().zh;
+  for (const lang of ['zh', 'zh-TW', 'en', 'ru']) {
+    for (const key of ['workspaceMute', 'workspaceMuteHint', 'workspaceMuted']) assert(sb.dictNow()[lang][key], lang + ' defines ' + key);
+  }
+  const toggle = sb.find(n => n.props && n.props.role === 'switch' && n.props['aria-label'].includes('Same'));
+  assert(toggle, 'workspace switches render in settings');
+  sb.press(toggle.props['aria-label']);
+  assert(sb.configNow().mutedWorkspaces.join() === 'w', 'settings stores the stable workspace ID');
+  const row = sb.registeredNow().find(r => r.spec.id === 'dsh-notify-me-mute');
+  sb.beforeRender();
+  const el = row.comp({ sessionId: 'new' });
+  const bell = el.type(el.props);
+  assert(bell.props.disabled && bell.props.title === zh.workspaceMuted, 'inherited mute cannot be undone from a single row');
+  sb.press(toggle.props['aria-label']);
+  assert(!sb.configNow().mutedWorkspaces.length && sb.configNow().mutedSessions.join() === 'a', 'independent mutes survive the UI round trip');
+  sb.cleanup();
 }
 
 function archivedSessionsExcluded() {
@@ -6737,8 +6865,10 @@ async function doneReplySnippetRoute() {
   await dockBadgeWhileAway();
   await goalRoundsSilent();
   await subagentParentRounds();
+  mnemonReviews();
   pendingPanelUi();
   sidechatUnread();
+  workspaceMute();
   archivedSessionsExcluded();
   await quickActionsHost();
   await desktopRaiseChannel();
