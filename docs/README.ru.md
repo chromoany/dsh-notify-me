@@ -779,7 +779,7 @@ npm pack --dry-run               # посмотреть, что попадёт �
 | [@yidasanqian](https://github.com/yidasanqian) | [#106](https://github.com/chromoany/dsh-notify-me/issues/106): Сообщил, что после чтения бокового чата счётчик в Dock и число ожидающих диалогов не уменьшаются, и нашёл причину. (1.28.23) |
 | [@Lizi-git-hub](https://github.com/Lizi-git-hub) | [#107](https://github.com/chromoany/dsh-notify-me/issues/107) Предложил отключать уведомления для всего рабочего пространства. (1.29.0) |
 | [@YiHui-Liu](https://github.com/YiHui-Liu) | [#108](https://github.com/chromoany/dsh-notify-me/issues/108) Нашёл причину неверного подсчёта ожидающих сессий при тихой проверке Mnemon. (1.29.0) |
-| [@xu-weili](https://github.com/xu-weili) | [#109](https://github.com/chromoany/dsh-notify-me/issues/109) / [#110](https://github.com/chromoany/dsh-notify-me/pull/110) Сообщил, что в Windows 10 слышен звук уведомления, но баннер не появляется. Предложил исправление и проверил, что кнопка отказа передаёт решение в DSH. |
+| [@xu-weili](https://github.com/xu-weili) | [#109](https://github.com/chromoany/dsh-notify-me/issues/109) / [#110](https://github.com/chromoany/dsh-notify-me/pull/110) Сообщил, что в Windows 10 слышен звук уведомления, но баннер не появляется. Предложил исправление и проверил, что кнопка отказа передаёт решение в DSH. (1.29.1) |
 
 </details>
 

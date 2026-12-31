@@ -687,7 +687,7 @@ What each suite covers, plus the manual checks, lives in [testing.en.md](testing
 | [@yidasanqian](https://github.com/yidasanqian) | [#106](https://github.com/chromoany/dsh-notify-me/issues/106): Reported and traced the stale Dock badge and Pending count after reading a side chat. (1.28.23) |
 | [@Lizi-git-hub](https://github.com/Lizi-git-hub) | [#107](https://github.com/chromoany/dsh-notify-me/issues/107) Suggested muting an entire workspace. (1.29.0) |
 | [@YiHui-Liu](https://github.com/YiHui-Liu) | [#108](https://github.com/chromoany/dsh-notify-me/issues/108) Reported and traced incorrect badge and Pending counts from silent Mnemon reviews. (1.29.0) |
-| [@xu-weili](https://github.com/xu-weili) | [#109](https://github.com/chromoany/dsh-notify-me/issues/109) / [#110](https://github.com/chromoany/dsh-notify-me/pull/110) Reported missing notification banners on Windows 10, submitted a fix and verified that the Reject button sent the decision back to DSH. |
+| [@xu-weili](https://github.com/xu-weili) | [#109](https://github.com/chromoany/dsh-notify-me/issues/109) / [#110](https://github.com/chromoany/dsh-notify-me/pull/110) Reported missing notification banners on Windows 10, submitted a fix and verified that the Reject button sent the decision back to DSH. (1.29.1) |
 
 </details>
 
