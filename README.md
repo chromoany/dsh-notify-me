@@ -684,8 +684,8 @@ npm pack --dry-run               # 预览发布包
 | [@a452149367-ops](https://github.com/a452149367-ops) | [#103](https://github.com/chromoany/dsh-notify-me/issues/103) / [#104](https://github.com/chromoany/dsh-notify-me/pull/104)：报告并修复已归档会话仍出现在「待处理」、角标与提醒中，点击还会落到空白对话的问题（1.28.20） |
 | [@C-Joe1](https://github.com/C-Joe1) | [#105](https://github.com/chromoany/dsh-notify-me/pull/105)：提出并实现 Windows Toast 激活信息已注册且一致时只读校验、按需补写，避免每次启动后的首次通知都重写注册表（1.28.22） |
 | [@yidasanqian](https://github.com/yidasanqian) | [#106](https://github.com/chromoany/dsh-notify-me/issues/106)：报告并定位侧边对话读完后 Dock 角标和「待处理」数量不减的问题（1.28.23） |
-| [@Lizi-git-hub](https://github.com/Lizi-git-hub) | [#107](https://github.com/chromoany/dsh-notify-me/issues/107)：建议增加工作区静音选项 |
-| [@YiHui-Liu](https://github.com/YiHui-Liu) | [#108](https://github.com/chromoany/dsh-notify-me/issues/108)：报告并定位 Mnemon 静默审阅导致的角标和「待处理」误计数 |
+| [@Lizi-git-hub](https://github.com/Lizi-git-hub) | [#107](https://github.com/chromoany/dsh-notify-me/issues/107)：建议增加工作区静音选项（1.29.0） |
+| [@YiHui-Liu](https://github.com/YiHui-Liu) | [#108](https://github.com/chromoany/dsh-notify-me/issues/108)：报告并定位 Mnemon 静默审阅导致的角标和「待处理」误计数（1.29.0） |
 
 </details>
 

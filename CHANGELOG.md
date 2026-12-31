@@ -2,7 +2,7 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
-## [Unreleased]
+## [1.29.0] — 2026-12-31
 
 ### 新增
 
