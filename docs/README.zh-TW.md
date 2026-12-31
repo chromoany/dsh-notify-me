@@ -608,6 +608,7 @@ npm pack --dry-run               # 預覽釋出包
 <a href="https://github.com/yidasanqian"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/yidasanqian.png" width="40" height="40" alt="@yidasanqian" title="yidasanqian"></a>
 <a href="https://github.com/Lizi-git-hub"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/Lizi-git-hub.png" width="40" height="40" alt="@Lizi-git-hub" title="Lizi-git-hub"></a>
 <a href="https://github.com/YiHui-Liu"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/YiHui-Liu.png" width="40" height="40" alt="@YiHui-Liu" title="YiHui-Liu"></a>
+<a href="https://github.com/xu-weili"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/xu-weili.png" width="40" height="40" alt="@xu-weili" title="xu-weili"></a>
 
 <details>
 <summary>展開</summary>
@@ -686,6 +687,7 @@ npm pack --dry-run               # 預覽釋出包
 | [@yidasanqian](https://github.com/yidasanqian) | [#106](https://github.com/chromoany/dsh-notify-me/issues/106)：回報並找出側邊對話讀完後 Dock 角標和「待處理」數量不減的原因（1.28.23） |
 | [@Lizi-git-hub](https://github.com/Lizi-git-hub) | [#107](https://github.com/chromoany/dsh-notify-me/issues/107)：建議新增工作區靜音選項（1.29.0） |
 | [@YiHui-Liu](https://github.com/YiHui-Liu) | [#108](https://github.com/chromoany/dsh-notify-me/issues/108)：回報並找出 Mnemon 靜默審閱造成角標和「待處理」誤計數的原因（1.29.0） |
+| [@xu-weili](https://github.com/xu-weili) | [#109](https://github.com/chromoany/dsh-notify-me/issues/109) / [#110](https://github.com/chromoany/dsh-notify-me/pull/110)：回報 Windows 10 通知只有提示音、未顯示橫幅的問題，提交修正並驗證了審批按鈕回傳。 |
 
 </details>
 

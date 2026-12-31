@@ -59,10 +59,17 @@ assert(toastPs1.includes('useButtonStyle="true"') && toastPs1.includes('-ge 1904
   'button styles are gated to Windows 10 19041+');
 // Every click is a background activation into the COM server the AUMID names.
 // The protocol dispatch the plugin used to ask for is not performed on every
-// build (issues #41, #74), so the helper never branches on the build number.
+// build (issues #41, #74), so activation never branches on the build number.
 assert(toastPs1.includes(`$activationAttribute = ' activationType="background"'`),
   'the helper always activates in the background');
 assert(!toastPs1.includes('comActivation'), 'the helper is not told which Windows branch it runs on');
+// #109: keep the sender alive only after a successful Show on Windows 10.
+const showAt = toastPs1.indexOf('$notifier.Show($toast)');
+const afterShow = toastPs1.slice(showAt);
+assert(showAt > 0 && /History\.Remove\([^\n]+\)\s+exit 0/.test(toastPs1.slice(0, showAt)),
+  'withdrawal exits before the sender hold');
+assert(/if \(\$build -ge 10240 -and \$build -lt 22000\) \{\s*\[Console\]::Out\.WriteLine\("toast-posted"\)\s*Start-Sleep -Milliseconds 1000\s*\}/.test(afterShow),
+  'only Windows 10 acknowledges Show and holds the sender for one second (#109)');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-notify-me-win-'));
 // mountWinToast derives its directories from %LOCALAPPDATA% on Windows; point
@@ -661,6 +668,42 @@ try {
   const fallbackReg = execCalls.filter((call) => call.args.join(' ').includes('LocalServer32')).pop().args.join(' ');
   assert(fallbackReg.includes('-WindowStyle Hidden'),
     'without a headless console the registry copy keeps the hidden-window flag, got ' + JSON.stringify(fallbackReg));
+
+  // #109: the page can start polling and withdrawing while the sender sleeps.
+  let sender;
+  const held = mount({}, {
+    spawn(bin, args, opts) {
+      if (!args.includes(scriptPath)) return fakeSpawn(bin, args, opts);
+      sender = new EventEmitter();
+      sender.stdout = new EventEmitter();
+      sender.stderr = new EventEmitter();
+      sender.stderr.setEncoding = () => {};
+      sender.piped = opts.stdio[1] === 'pipe';
+      return sender;
+    },
+  })[0].handler;
+  const tick = () => new Promise((resolve) => setImmediate(resolve));
+  let response;
+  const posting = post(held, APPROVAL).then((r) => { response = r; });
+  await tick();
+  try {
+    assert(sender.piped, 'the host reads the helper acknowledgement');
+    sender.stdout.emit('data', Buffer.from('toast-po'));
+    await tick();
+    assert(!response, 'a partial acknowledgement cannot confirm a send');
+    sender.stdout.emit('data', Buffer.from('sted\r\n'));
+    await tick();
+    assert(response?.status === 200 && JSON.parse(response.body).token,
+      'the approval is actionable before PowerShell exits');
+  } finally {
+    sender.emit('close', 0);
+  }
+  await posting;
+  const failed = post(held, { title: 'failed Show' });
+  await tick();
+  sender.stdout.emit('data', Buffer.from('unrelated output\r\n'));
+  sender.emit('close', 1);
+  assert((await failed).status === 502, 'a failed Show still triggers the page fallback');
 } finally {
   if (realLocalAppData === undefined) delete process.env.LOCALAPPDATA;
   else process.env.LOCALAPPDATA = realLocalAppData;

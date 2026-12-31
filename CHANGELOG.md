@@ -2,6 +2,12 @@
 
 All notable changes to **dsh-notify-me** are documented here.
 
+## [Unreleased]
+
+### 修复
+
+- 部分 Windows 10 设备收到通知时只有提示音，横幅没有出现。普通通知和审批通知投递后，PowerShell 会多停留 1 秒，页面可立即接收点击和撤回通知。Windows 11 不增加等待。感谢 [@xu-weili](https://github.com/xu-weili) 提供对照测试和修复（[#109](https://github.com/chromoany/dsh-notify-me/issues/109) / [#110](https://github.com/chromoany/dsh-notify-me/pull/110)）。
+
 ## [1.29.0] — 2026-12-31
 
 ### 新增

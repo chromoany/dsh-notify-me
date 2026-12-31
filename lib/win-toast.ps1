@@ -55,8 +55,9 @@ $activationAttribute = ' activationType="background"'
 # buttons. The declaration order is reject first on purpose: the page approval
 # card puts "reject" on the left, and a toast that put "approve" there trained
 # the opposite click (issue #70).
-$buttonStyles = $false
-try { $buttonStyles = [Environment]::OSVersion.Version.Build -ge 19041 } catch { $buttonStyles = $false }
+$build = 0
+try { $build = [Environment]::OSVersion.Version.Build } catch {}
+$buttonStyles = $build -ge 19041
 
 $actions = ""
 $toastStyle = ""
@@ -112,3 +113,10 @@ $toast = [Windows.UI.Notifications.ToastNotification]::new($doc)
 $toast.Group = "dsh-notify-me"
 if ($payload.tag) { $toast.Tag = $payload.tag }
 $notifier.Show($toast)
+
+# On Windows 10 a fast exit can leave a sound but no banner (#109).
+# Let the page handle clicks and dismissals while the sender stays alive.
+if ($build -ge 10240 -and $build -lt 22000) {
+    [Console]::Out.WriteLine("toast-posted")
+    Start-Sleep -Milliseconds 1000
+}

@@ -700,6 +700,7 @@ npm pack --dry-run               # посмотреть, что попадёт �
 <a href="https://github.com/yidasanqian"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/yidasanqian.png" width="40" height="40" alt="@yidasanqian" title="yidasanqian"></a>
 <a href="https://github.com/Lizi-git-hub"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/Lizi-git-hub.png" width="40" height="40" alt="@Lizi-git-hub" title="Lizi-git-hub"></a>
 <a href="https://github.com/YiHui-Liu"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/YiHui-Liu.png" width="40" height="40" alt="@YiHui-Liu" title="YiHui-Liu"></a>
+<a href="https://github.com/xu-weili"><img src="https://raw.githubusercontent.com/chromoany/dsh-notify-me/main/docs/contributors/xu-weili.png" width="40" height="40" alt="@xu-weili" title="xu-weili"></a>
 
 <details>
 <summary>Показать</summary>
@@ -778,6 +779,7 @@ npm pack --dry-run               # посмотреть, что попадёт �
 | [@yidasanqian](https://github.com/yidasanqian) | [#106](https://github.com/chromoany/dsh-notify-me/issues/106): Сообщил, что после чтения бокового чата счётчик в Dock и число ожидающих диалогов не уменьшаются, и нашёл причину. (1.28.23) |
 | [@Lizi-git-hub](https://github.com/Lizi-git-hub) | [#107](https://github.com/chromoany/dsh-notify-me/issues/107) Предложил отключать уведомления для всего рабочего пространства. (1.29.0) |
 | [@YiHui-Liu](https://github.com/YiHui-Liu) | [#108](https://github.com/chromoany/dsh-notify-me/issues/108) Нашёл причину неверного подсчёта ожидающих сессий при тихой проверке Mnemon. (1.29.0) |
+| [@xu-weili](https://github.com/xu-weili) | [#109](https://github.com/chromoany/dsh-notify-me/issues/109) / [#110](https://github.com/chromoany/dsh-notify-me/pull/110) Сообщил, что в Windows 10 слышен звук уведомления, но баннер не появляется. Предложил исправление и проверил, что кнопка отказа передаёт решение в DSH. |
 
 </details>
 
